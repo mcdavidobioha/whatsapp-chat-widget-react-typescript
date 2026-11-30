@@ -4,9 +4,9 @@
   "description": "An accessible React contact widget that opens a WhatsApp message draft.",
   "license": "MIT",
   "type": "module",
-  "repository": "github:mcdavidobioha/typescript-whatsapp-chat-widget-react",
-  "bugs": "https://github.com/mcdavidobioha/typescript-whatsapp-chat-widget-react/issues",
-  "homepage": "https://github.com/mcdavidobioha/typescript-whatsapp-chat-widget-react#readme",
+  "repository": "github:mcdavidobioha/whatsapp-chat-widget-react-typescript",
+  "bugs": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript/issues",
+  "homepage": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript#readme",
   "keywords": ["react", "typescript", "whatsapp", "chat-widget"],
   "exports": {
     ".": {

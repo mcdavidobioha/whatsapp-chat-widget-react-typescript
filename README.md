@@ -52,4 +52,4 @@ npm pack --dry-run
 
 [MIT](LICENSE). This project is not affiliated with WhatsApp.
 
-Looking for the original JavaScript implementation? See the separate [jQuery WhatsApp Chat](https://github.com/mcdavidobioha/javascript-jquery-whatsapp-chat) repository.
+Looking for the original JavaScript implementation? See the separate [jQuery WhatsApp Chat](https://github.com/mcdavidobioha/jquery-whatsapp-chat-javascript) repository.
