@@ -1,0 +1,70 @@
+.wcr-widget {
+  --wcr-accent: #00614f;
+  --wcr-border: #bbc9c5;
+  position: fixed;
+  z-index: 1000;
+  right: 1rem;
+  inset-block-end: 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .65rem;
+  color: #152b27;
+  color-scheme: light;
+  font: 400 .95rem/1.5 system-ui, sans-serif;
+}
+.wcr-widget[data-position='bottom-left'] {
+  left: 1rem;
+  right: auto;
+  align-items: flex-start;
+}
+.wcr-widget :where(*, *::before, *::after) { box-sizing: border-box; }
+.wcr-widget :where(button, input, textarea) { font: inherit; }
+.wcr-widget :focus-visible { outline: 3px solid #007861; outline-offset: 2px; }
+.wcr-widget .wcr-panel {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 6rem);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid var(--wcr-border);
+  border-radius: .9rem;
+  background: #fff;
+  box-shadow: 0 .65rem 1.85rem #132a2526;
+}
+.wcr-widget .wcr-panel[hidden] { display: none; }
+.wcr-widget .wcr-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.wcr-widget .wcr-heading h2 { color: inherit; font: 750 1.25rem/1.25 system-ui, sans-serif; margin: 0; }
+.wcr-widget .wcr-close { min-width: 2.25rem; min-height: 2.25rem; border: 0; border-radius: .4rem; background: #edf4f1; color: #243c37; cursor: pointer; }
+.wcr-widget .wcr-hint { margin: .35rem 0 .85rem; color: #49625c; }
+.wcr-widget .wcr-form { display: grid; gap: .65rem; margin: 0; }
+.wcr-widget .wcr-form label { display: grid; gap: .2rem; font-weight: 650; }
+.wcr-widget .wcr-form :is(input, textarea) {
+  width: 100%;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: .45rem .6rem;
+  border: 1px solid var(--wcr-border);
+  border-radius: .35rem;
+  background: #fff;
+  color: #152b27;
+  font-weight: 400;
+}
+.wcr-widget .wcr-form textarea { resize: vertical; }
+.wcr-widget .wcr-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: .55rem .85rem;
+  border: 1px solid transparent;
+  border-radius: .45rem;
+  background: var(--wcr-accent);
+  color: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+.wcr-widget .wcr-primary:hover:not(:disabled) { filter: brightness(.9); }
+.wcr-widget .wcr-primary:disabled { cursor: not-allowed; opacity: .6; }
+.wcr-widget .wcr-launcher { border-radius: 2rem; box-shadow: 0 .3rem 1.2rem #132a2535; }
+.wcr-widget .wcr-error { color: #8e281f; margin: 0; }

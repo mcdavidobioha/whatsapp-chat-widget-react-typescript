@@ -1,0 +1,55 @@
+# WhatsApp Chat Widget for React
+
+A floating contact form for React 18 and 19. It collects a name, subject, and message, then opens a draft in WhatsApp so the visitor can review and send it. The widget needs no backend and uses no jQuery, Bootstrap, or WhatsApp API key.
+
+![React demo with the contact form open](docs/widget-preview.png)
+
+## Install
+
+The npm package is prepared for its first release. Until it is published, use the local demo below.
+
+```sh
+npm install whatsapp-chat-widget-react
+```
+
+```tsx
+import { WhatsAppChat } from 'whatsapp-chat-widget-react';
+import 'whatsapp-chat-widget-react/styles.css';
+
+export default function App() {
+  return (
+    <WhatsAppChat
+      phoneNumber="+12025550123"
+      title="How can we help?"
+    />
+  );
+}
+```
+
+Replace the example with a WhatsApp-enabled number that includes its country code. Import the stylesheet once, such as in your application entry point or root Next.js layout.
+
+| Prop | Meaning | Default |
+| --- | --- | --- |
+| `phoneNumber` | International number of 7–15 digits, with an optional leading `+`. Omit spaces, dashes, and local dialing prefixes. | Required |
+| `title` | Heading inside the form | `Contact us` |
+| `buttonLabel` | Text for the floating launcher | `Chat on WhatsApp` |
+| `position` | `bottom-right` or `bottom-left` | `bottom-right` |
+
+The form encodes punctuation, emoji, and line breaks before handing the draft to `wa.me`. The widget does not store the form data or send the message itself. The package exports ESM and includes TypeScript declarations.
+
+## Run the demo or check the npm package
+
+Use Node.js 20.19+ (20.x) or 22.12+ for the development tools.
+
+```sh
+npm ci
+npm run dev
+npm test
+npm pack --dry-run
+```
+
+## License
+
+[MIT](LICENSE). This project is not affiliated with WhatsApp.
+
+Looking for the original JavaScript implementation? See the separate [jQuery WhatsApp Chat](https://github.com/mcdavidobioha/jquery-whatsapp-chat) repository.
