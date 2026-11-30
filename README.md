@@ -6,7 +6,7 @@ A floating contact form for React 18 and 19. It collects a name, subject, and me
 
 ## Install
 
-The npm package is prepared for its first release. Until it is published, use the local demo below.
+Install [`whatsapp-chat-widget-react` from npm](https://www.npmjs.com/package/whatsapp-chat-widget-react):
 
 ```sh
 npm install whatsapp-chat-widget-react
