@@ -1,5 +1,8 @@
 # WhatsApp Chat Widget for React
 
+[View on npm: `whatsapp-chat-widget-react`](https://www.npmjs.com/package/whatsapp-chat-widget-react) ·
+[Try the live demo on StackBlitz](https://stackblitz.com/github/mcdavidobioha/whatsapp-chat-widget-react-typescript/tree/main/examples/stackblitz?file=main.tsx)
+
 A floating contact form for React 18 and 19. It collects a name, subject, and message, then opens a draft in WhatsApp so the visitor can review and send it. The widget needs no backend and uses no jQuery, Bootstrap, or WhatsApp API key.
 
 ![React demo with the contact form open](docs/widget-preview.png)
