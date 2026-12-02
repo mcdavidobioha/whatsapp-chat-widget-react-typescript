@@ -46,9 +46,16 @@ Follow these on every change. If a change breaks one, say why in the PR.
 - Test behaviour a visitor or integrator can observe, not implementation details.
 - No sleeping on real timers; use fake timers. Tests must be deterministic.
 
-## When you add or change a prop
+## Definition of done: docs stay in sync
 
-Update its TSDoc, `README.md`, `llms.txt`, `FEATURES.md` if it is a feature, the wiki page, `CHANGELOG.md`, the `standalone.ts` parity if it applies, and add a test.
+A change is not done until the docs match it. In the same pull request:
+
+- **`FEATURES.md`** is the complete list of what the package does. Add, edit or remove the entry whenever a feature is added, changed or removed, and tag new items with the version (for example `(v0.9)`). Keep it accurate, not aspirational: only what ships.
+- **`CHANGELOG.md`** gets a line under `## Unreleased` (Added, Changed, Fixed, Removed) for every user-visible change, bug fix, default change or bundle-size change. Write it for the person upgrading: what changed and what they must do. On release, rename `Unreleased` to the version and date.
+- When you add or change a prop: its TSDoc (with `@default` and `@example`), `README.md`, `llms.txt`, the wiki page, the `standalone.ts` parity if it applies, and a test.
+- Refresh the test count and size numbers in `FEATURES.md` when they change noticeably.
+
+The pull request template has a checklist for this. A reviewer should block a feature PR that skips it.
 
 ## Git workflow
 
