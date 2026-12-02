@@ -108,7 +108,7 @@ Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how t
 
 ## Quality
 
-- **125 tests** (Vitest, Testing Library, jsdom, node:test), including a React-versus-script DOM parity check.
+- **126 tests** (Vitest, Testing Library, jsdom, node:test), including a React-versus-script DOM parity check.
 - **Size budgets in CI** with `size-limit`, per entry point.
 - **Provenance.** Published from GitHub Actions through npm trusted publishing, with a provenance statement.
 - **Subresource Integrity** hashes documented for the CDN build.
