@@ -196,6 +196,20 @@ Not on React? `dist/standalone.global.js` is the same widget as one dependency-f
 
 Also on jsDelivr: `https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js`. Pin a version in production.
 
+To make the browser refuse a tampered file, add Subresource Integrity to a pinned version. The hash for 0.7.0 is:
+
+```html
+<script
+  src="https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js"
+  integrity="sha384-IlDGvGsHvHLttOy8D6RqvtcknnxcnjpuNeT4jSJJM8OMB915yM1Auu1tLxxJvHwe"
+  crossorigin="anonymous"
+  data-phone="+2348012345678"
+  defer
+></script>
+```
+
+For another version, compute it with `curl -sL <url> | openssl dgst -sha384 -binary | openssl base64 -A`.
+
 **Or start it from JavaScript** for anything the attributes cannot express (callbacks, agents, hours):
 
 ```html
