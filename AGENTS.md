@@ -13,4 +13,4 @@ React widget package `whatsapp-chat-widget-react`. For using the widget, read `l
 
 ## Releasing
 
-Bump `version` in `package.json`, push to `main`, then create a GitHub release (`gh release create vX.Y.Z --generate-notes`). The `Publish to npm` workflow publishes with npm trusted publishing (OIDC); no token is needed. Keep commits free of AI attribution trailers.
+Bump `version` in `package.json` and push to `main`. If that version is not on npm yet, the `Publish to npm` workflow tests, publishes with npm trusted publishing (OIDC, no token), then tags it and creates the GitHub Release. To publish a version already on `main`, run the workflow manually (`gh workflow run publish.yml`). Keep commits free of AI attribution trailers.
