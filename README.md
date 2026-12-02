@@ -37,6 +37,7 @@ Replace the example with a WhatsApp-enabled number that includes its country cod
 | `title` | Heading inside the form | `Contact us` |
 | `buttonLabel` | Text for the floating launcher | `Chat on WhatsApp` |
 | `position` | `bottom-right` or `bottom-left` | `bottom-right` |
+| `iconOnly` | Show just the WhatsApp icon on the launcher (the label is kept for screen readers) | `false` |
 
 The form encodes punctuation, emoji, and line breaks before handing the draft to `wa.me`. The widget does not store the form data or send the message itself. The package exports ESM and includes TypeScript declarations.
 

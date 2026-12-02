@@ -1,13 +1,18 @@
 {
   "name": "whatsapp-chat-widget-react",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "An accessible React contact widget that opens a WhatsApp message draft.",
   "license": "MIT",
   "type": "module",
   "repository": "github:mcdavidobioha/whatsapp-chat-widget-react-typescript",
   "bugs": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript/issues",
   "homepage": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript#readme",
-  "keywords": ["react", "typescript", "whatsapp", "chat-widget"],
+  "keywords": [
+    "react",
+    "typescript",
+    "whatsapp",
+    "chat-widget"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -16,8 +21,13 @@
     "./styles.css": "./src/styles.css"
   },
   "types": "./dist/index.d.ts",
-  "sideEffects": ["**/*.css"],
-  "files": ["dist", "src/styles.css"],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist",
+    "src/styles.css"
+  ],
   "scripts": {
     "dev": "vite demo",
     "build": "tsc -p tsconfig.json",
