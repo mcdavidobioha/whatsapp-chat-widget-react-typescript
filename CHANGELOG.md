@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+- Ship `llms.txt`, `AGENTS.md` and a generated `props.schema.json` in the package.
+- Add TSDoc defaults and examples to every prop.
+
 ## 0.5.0
 - Add `labels`, `showAfter`, `hidden` and `hideOnPaths`.
 - Export `matchesPath` and the `ShowAfter` and `WhatsAppChatLabels` types.

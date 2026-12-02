@@ -109,56 +109,74 @@ function useRevealed(showAfter: number | ShowAfter | undefined) {
 }
 
 export interface WhatsAppChatProps {
-  /** International number with country code, with an optional leading +. */
+  /**
+   * WhatsApp number in international format: 7–15 digits, optional leading `+`, no spaces or dashes.
+   * @example "+12025550123"
+   */
   phoneNumber: string;
-  /** Heading inside the form. */
+  /** Heading inside the form. @default "Contact us" */
   title?: string;
-  /** Text on the launcher, and its accessible name in the icon variant. */
+  /** Text on the launcher, and its accessible name in the icon variant. @default "Chat on WhatsApp" */
   buttonLabel?: string;
+  /** Which screen corner the widget sits in. @default "bottom-right" */
   position?: 'bottom-right' | 'bottom-left';
-  /** `pill` shows the icon and label; `icon` shows only the round WhatsApp icon. */
+  /** `pill` shows the icon and label; `icon` shows only the round WhatsApp icon. @default "pill" */
   variant?: 'pill' | 'icon';
   /** @deprecated Use `variant="icon"`. */
   iconOnly?: boolean;
+  /** Launcher size. @default "md" */
   size?: 'sm' | 'md' | 'lg';
-  /** `green` (default), `brand` (bright WhatsApp green), `dark`, or `light`. */
+  /** `green` (dark green), `brand` (bright WhatsApp green), `dark`, or `light`. @default "green" */
   theme?: 'green' | 'brand' | 'dark' | 'light';
-  /** Any CSS color. Overrides the theme's accent. */
+  /** Any CSS color. Overrides the theme's accent. @example "#6d28d9" */
   accentColor?: string;
-  /** Distance from the screen edges in pixels. */
+  /** Distance from the screen edges in pixels. @default {"x":16,"y":16} */
   offset?: { x?: number; y?: number };
+  /** CSS z-index of the widget. @default 1000 */
   zIndex?: number;
+  /** Extra class name on the root element. */
   className?: string;
+  /** Inline styles on the root element. */
   style?: CSSProperties;
-  /** A short bubble above the closed launcher, such as "Chat with us 👋". */
+  /** A short bubble above the closed launcher. @example "Chat with us 👋" */
   greeting?: string;
-  /** Replaces the helper text under the title. */
+  /** Replaces the helper text under the title. @default "Prepare a draft here, then review and send it in WhatsApp." */
   hint?: string;
-  /** Text on the form's submit button. */
+  /** Text on the form's submit button. @default "Open in WhatsApp" */
   submitLabel?: string;
-  /** Pre-fills the message field. */
+  /** Pre-fills the message field. @default "" */
   defaultMessage?: string;
-  /** Hide the name or subject field. Both are shown by default. */
+  /** Set `name` or `subject` to false to hide that field. @default {"name":true,"subject":true} */
   fields?: { name?: boolean; subject?: boolean };
-  /** Build the text that is sent to WhatsApp. */
+  /** Builds the text sent to WhatsApp from the form details. Defaults to "Name:", "Subject:", then the message. */
   messageTemplate?: (details: MessageDetails) => string;
+  /** Start with the form open. @default false */
   defaultOpen?: boolean;
-  /** Override built-in text, for translations. */
+  /** Override built-in text, for translations. Keys: name, subject, message, close, fillAll, invalidNumber. */
   labels?: Partial<WhatsAppChatLabels>;
-  /** Delay the launcher by milliseconds, or until the visitor scrolls. */
+  /** Delay the launcher by milliseconds, or `{ ms, scrollPercent }` to also wait for scrolling. @default 0 */
   showAfter?: number | ShowAfter;
-  /** Hide the widget entirely. */
+  /** Render nothing. @default false */
   hidden?: boolean;
-  /** Hide on these pathnames. `*` matches any characters, e.g. `/checkout/*`. */
+  /** Hide on these pathnames; `*` matches any characters. Follows client-side navigation. @example ["/checkout/*"] */
   hideOnPaths?: string[];
+  /** Called when the form opens. */
   onOpen?: () => void;
+  /** Called when the form closes. */
   onClose?: () => void;
   /** Called with the form details when the visitor opens WhatsApp. */
   onSend?: (details: MessageDetails) => void;
-  /** Inject the widget styles automatically. Set to false if you import `whatsapp-chat-widget-react/styles.css` yourself. */
+  /** Inject the widget CSS automatically. Set to false to import `whatsapp-chat-widget-react/styles.css` yourself. @default true */
   injectStyles?: boolean;
 }
 
+/**
+ * A floating WhatsApp contact widget: a launcher button that opens a name/subject/message form
+ * and hands the draft to WhatsApp (wa.me). No backend or API key. Client component.
+ *
+ * @example
+ * <WhatsAppChat phoneNumber="+12025550123" variant="icon" theme="brand" />
+ */
 export function WhatsAppChat({
   phoneNumber,
   title = 'Contact us',

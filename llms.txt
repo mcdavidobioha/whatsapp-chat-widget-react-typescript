@@ -1,0 +1,65 @@
+# whatsapp-chat-widget-react
+
+> A floating WhatsApp contact widget for React 18/19. A launcher button opens a name/subject/message form, then opens a WhatsApp draft (wa.me) for the visitor to review and send. No backend, API key, jQuery or Bootstrap. ESM only, TypeScript types included, client component ("use client").
+
+## Install and use
+
+```sh
+npm install whatsapp-chat-widget-react
+```
+
+```tsx
+import { WhatsAppChat } from 'whatsapp-chat-widget-react';
+
+export default function App() {
+  return <WhatsAppChat phoneNumber="+12025550123" />;
+}
+```
+
+- No CSS import is needed: styles are injected on first render. Pass `injectStyles={false}` and import `whatsapp-chat-widget-react/styles.css` yourself to manage CSS (e.g. strict CSP).
+- Works in Next.js (App Router and Pages), Vite and Remix. Render it once, near the root layout.
+- `phoneNumber` must be international format, 7-15 digits, optional leading `+`, no spaces/dashes/leading zeros. If invalid, the form shows a notice and the submit button is disabled.
+
+## Props (all optional except phoneNumber)
+
+- Basic: `phoneNumber` (required), `title`, `buttonLabel`, `position` ("bottom-right" | "bottom-left")
+- Appearance: `variant` ("pill" | "icon"), `theme` ("green" | "brand" | "dark" | "light"), `accentColor` (any CSS color), `size` ("sm" | "md" | "lg"), `greeting`, `offset` ({ x, y } px), `zIndex`, `className`, `style`
+- Form: `fields` ({ name?: boolean; subject?: boolean }, false hides it), `hint`, `submitLabel`, `defaultMessage`, `messageTemplate` ((details) => string)
+- Visibility: `showAfter` (ms, or { ms, scrollPercent }), `hidden`, `hideOnPaths` (string[] with `*` wildcards)
+- Text: `labels` (partial of name, subject, message, close, fillAll, invalidNumber)
+- Behavior: `defaultOpen`, `onOpen`, `onClose`, `onSend({ name, subject, message })`, `injectStyles`
+- `iconOnly` is deprecated: use `variant="icon"`.
+
+Full machine-readable list with types, defaults and descriptions: props.schema.json (shipped in the package).
+
+## Recipes
+
+```tsx
+// Round icon, bottom-left
+<WhatsAppChat phoneNumber="+12025550123" variant="icon" position="bottom-left" />
+
+// Message-only form with a custom message
+<WhatsAppChat phoneNumber="+12025550123" fields={{ name: false, subject: false }}
+  messageTemplate={({ message }) => `[Website] ${message}`} />
+
+// Translations, delayed, hidden at checkout
+<WhatsAppChat phoneNumber="+12025550123" showAfter={5000} hideOnPaths={['/checkout/*']}
+  labels={{ name: 'Nom', subject: 'Sujet', message: 'Message', close: 'Fermer', fillAll: 'Veuillez tout remplir.' }} />
+```
+
+## Theming
+
+Prefer props (`theme`, `accentColor`, `size`, `offset`). CSS variables on `.wcr-widget`: `--wcr-accent`, `--wcr-on-accent`, `--wcr-border`, `--wcr-x`, `--wcr-y`. Class names are prefixed `wcr-`.
+
+## Behavior notes
+
+- The widget never sends the message itself or stores form data; it opens `https://wa.me/<number>?text=<encoded text>` in a new tab.
+- Default message text: "Name: ...", "Subject: ...", blank line, message. Hidden fields are omitted.
+- Accessibility: labelled form, Escape closes and returns focus to the launcher, `aria-expanded` on the launcher.
+- Do not use for sending WhatsApp Business API messages; it only prepares a chat link.
+
+## Links
+
+- Source: https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript
+- npm: https://www.npmjs.com/package/whatsapp-chat-widget-react
+- Demo: https://stackblitz.com/github/mcdavidobioha/whatsapp-chat-widget-react-typescript/tree/main/examples/stackblitz?file=main.tsx

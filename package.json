@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-chat-widget-react",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "An accessible React contact widget that opens a WhatsApp message draft.",
   "license": "MIT",
   "type": "module",
@@ -26,12 +26,15 @@
   ],
   "files": [
     "dist",
-    "src/styles.css"
+    "src/styles.css",
+    "llms.txt",
+    "AGENTS.md",
+    "props.schema.json"
   ],
   "scripts": {
     "predev": "node scripts/inline-css.mjs",
     "dev": "vite demo",
-    "build": "node scripts/inline-css.mjs && tsc -p tsconfig.json",
+    "build": "node scripts/inline-css.mjs && node scripts/props-schema.mjs && tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs && vitest run",
     "prepack": "npm run build"
   },

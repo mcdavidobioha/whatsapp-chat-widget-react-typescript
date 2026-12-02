@@ -113,6 +113,10 @@ Set these on `.wcr-widget` (or pass `accentColor`): `--wcr-accent`, `--wcr-on-ac
 
 The form encodes punctuation, emoji, and line breaks before handing the draft to `wa.me`. The widget does not store the form data or send the message itself. The package exports ESM and includes TypeScript declarations.
 
+## Using this with AI assistants
+
+The package ships [`llms.txt`](llms.txt), [`AGENTS.md`](AGENTS.md) and a machine-readable [`props.schema.json`](props.schema.json), and every prop has TSDoc with defaults and examples, so editors and coding assistants can use the widget without guessing prop names.
+
 ## Run the demo or check the npm package
 
 Use Node.js 20.19+ (20.x) or 22.12+ for the development tools.

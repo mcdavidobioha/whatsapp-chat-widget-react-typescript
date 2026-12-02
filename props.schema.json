@@ -1,0 +1,195 @@
+{
+  "component": "WhatsAppChat",
+  "package": "whatsapp-chat-widget-react",
+  "props": [
+    {
+      "name": "phoneNumber",
+      "type": "string",
+      "required": true,
+      "description": "WhatsApp number in international format: 7–15 digits, optional leading `+`, no spaces or dashes.",
+      "example": "\"+12025550123\""
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "required": false,
+      "description": "Heading inside the form.",
+      "default": "\"Contact us\""
+    },
+    {
+      "name": "buttonLabel",
+      "type": "string",
+      "required": false,
+      "description": "Text on the launcher, and its accessible name in the icon variant.",
+      "default": "\"Chat on WhatsApp\""
+    },
+    {
+      "name": "position",
+      "type": "'bottom-right' | 'bottom-left'",
+      "required": false,
+      "description": "Which screen corner the widget sits in.",
+      "default": "\"bottom-right\""
+    },
+    {
+      "name": "variant",
+      "type": "'pill' | 'icon'",
+      "required": false,
+      "description": "`pill` shows the icon and label; `icon` shows only the round WhatsApp icon.",
+      "default": "\"pill\""
+    },
+    {
+      "name": "iconOnly",
+      "type": "boolean",
+      "required": false,
+      "description": "",
+      "deprecated": true
+    },
+    {
+      "name": "size",
+      "type": "'sm' | 'md' | 'lg'",
+      "required": false,
+      "description": "Launcher size.",
+      "default": "\"md\""
+    },
+    {
+      "name": "theme",
+      "type": "'green' | 'brand' | 'dark' | 'light'",
+      "required": false,
+      "description": "`green` (dark green), `brand` (bright WhatsApp green), `dark`, or `light`.",
+      "default": "\"green\""
+    },
+    {
+      "name": "accentColor",
+      "type": "string",
+      "required": false,
+      "description": "Any CSS color. Overrides the theme's accent.",
+      "example": "\"#6d28d9\""
+    },
+    {
+      "name": "offset",
+      "type": "{ x?: number; y?: number }",
+      "required": false,
+      "description": "Distance from the screen edges in pixels.",
+      "default": "{\"x\":16,\"y\":16}"
+    },
+    {
+      "name": "zIndex",
+      "type": "number",
+      "required": false,
+      "description": "CSS z-index of the widget.",
+      "default": "1000"
+    },
+    {
+      "name": "className",
+      "type": "string",
+      "required": false,
+      "description": "Extra class name on the root element."
+    },
+    {
+      "name": "style",
+      "type": "CSSProperties",
+      "required": false,
+      "description": "Inline styles on the root element."
+    },
+    {
+      "name": "greeting",
+      "type": "string",
+      "required": false,
+      "description": "A short bubble above the closed launcher.",
+      "example": "\"Chat with us 👋\""
+    },
+    {
+      "name": "hint",
+      "type": "string",
+      "required": false,
+      "description": "Replaces the helper text under the title.",
+      "default": "\"Prepare a draft here, then review and send it in WhatsApp.\""
+    },
+    {
+      "name": "submitLabel",
+      "type": "string",
+      "required": false,
+      "description": "Text on the form's submit button.",
+      "default": "\"Open in WhatsApp\""
+    },
+    {
+      "name": "defaultMessage",
+      "type": "string",
+      "required": false,
+      "description": "Pre-fills the message field.",
+      "default": "\"\""
+    },
+    {
+      "name": "fields",
+      "type": "{ name?: boolean; subject?: boolean }",
+      "required": false,
+      "description": "Set `name` or `subject` to false to hide that field.",
+      "default": "{\"name\":true,\"subject\":true}"
+    },
+    {
+      "name": "messageTemplate",
+      "type": "(details: MessageDetails) => string",
+      "required": false,
+      "description": "Builds the text sent to WhatsApp from the form details. Defaults to \"Name:\", \"Subject:\", then the message."
+    },
+    {
+      "name": "defaultOpen",
+      "type": "boolean",
+      "required": false,
+      "description": "Start with the form open.",
+      "default": "false"
+    },
+    {
+      "name": "labels",
+      "type": "Partial<WhatsAppChatLabels>",
+      "required": false,
+      "description": "Override built-in text, for translations. Keys: name, subject, message, close, fillAll, invalidNumber."
+    },
+    {
+      "name": "showAfter",
+      "type": "number | ShowAfter",
+      "required": false,
+      "description": "Delay the launcher by milliseconds, or `{ ms, scrollPercent }` to also wait for scrolling.",
+      "default": "0"
+    },
+    {
+      "name": "hidden",
+      "type": "boolean",
+      "required": false,
+      "description": "Render nothing.",
+      "default": "false"
+    },
+    {
+      "name": "hideOnPaths",
+      "type": "string[]",
+      "required": false,
+      "description": "Hide on these pathnames; `*` matches any characters. Follows client-side navigation.",
+      "example": "[\"/checkout/*\"]"
+    },
+    {
+      "name": "onOpen",
+      "type": "() => void",
+      "required": false,
+      "description": "Called when the form opens."
+    },
+    {
+      "name": "onClose",
+      "type": "() => void",
+      "required": false,
+      "description": "Called when the form closes."
+    },
+    {
+      "name": "onSend",
+      "type": "(details: MessageDetails) => void",
+      "required": false,
+      "description": "Called with the form details when the visitor opens WhatsApp."
+    },
+    {
+      "name": "injectStyles",
+      "type": "boolean",
+      "required": false,
+      "description": "Inject the widget CSS automatically. Set to false to import `whatsapp-chat-widget-react/styles.css` yourself.",
+      "default": "true"
+    }
+  ]
+}
