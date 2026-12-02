@@ -23,15 +23,18 @@ jobs:
         id: version
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # A release run has the tag (vX.Y.Z) as its head branch; a manual run passes the version.
-          raw="${INPUT_VERSION:-$HEAD_BRANCH}"
-          version="${raw#v}"
+          # A manual run passes the version. A publish run uses package.json at the commit it published.
+          version="${INPUT_VERSION:-}"
+          if [ -z "$version" ]; then
+            version=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$HEAD_SHA" -H "Accept: application/vnd.github.raw+json" | jq -r .version)
+          fi
           if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "value=$version" >> "$GITHUB_OUTPUT"
           else
-            echo "Not a release version ('$raw'); nothing to do."
+            echo "Not a release version ('$version'); nothing to do."
           fi
       - uses: actions/checkout@v7
         if: steps.version.outputs.value
