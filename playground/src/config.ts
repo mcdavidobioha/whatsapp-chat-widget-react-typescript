@@ -4,6 +4,8 @@ export interface PlaygroundConfig {
   title: string;
   greeting: string;
   position: 'right' | 'left';
+  variant: 'pill' | 'icon';
+  size: 'sm' | 'md' | 'lg';
   theme: 'green' | 'auto' | 'light' | 'dark';
   dir: 'auto' | 'ltr' | 'rtl';
   showNotificationDot: boolean;
@@ -21,6 +23,8 @@ export const DEFAULTS: PlaygroundConfig = {
   title: 'Contact us',
   greeting: '',
   position: 'right',
+  variant: 'pill',
+  size: 'md',
   theme: 'green',
   dir: 'auto',
   showNotificationDot: false,

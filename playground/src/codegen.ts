@@ -50,6 +50,8 @@ function changed(c: PlaygroundConfig) {
   if (c.title !== DEFAULTS.title && c.title.trim()) list.push({ key: 'title', value: c.title });
   if (c.greeting.trim()) list.push({ key: 'greeting', value: c.greeting });
   if (c.position !== DEFAULTS.position) list.push({ key: 'position', value: POSITION[c.position] });
+  if (c.variant !== DEFAULTS.variant) list.push({ key: 'variant', value: c.variant });
+  if (c.size !== DEFAULTS.size) list.push({ key: 'size', value: c.size });
   if (c.theme !== DEFAULTS.theme) list.push({ key: 'theme', value: c.theme });
   if (c.dir !== DEFAULTS.dir) list.push({ key: 'dir', value: c.dir });
   if (c.showNotificationDot) list.push({ key: 'showNotificationDot', value: true });
