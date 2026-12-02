@@ -1,0 +1,77 @@
+name: Update StackBlitz demo
+# After a release is published to npm, point the StackBlitz example at the new version.
+on:
+  workflow_run:
+    workflows: ["Publish to npm"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to point the demo at (for example 0.6.0)
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: update-stackblitz
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Work out the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          # A release run has the tag (vX.Y.Z) as its head branch; a manual run passes the version.
+          raw="${INPUT_VERSION:-$HEAD_BRANCH}"
+          version="${raw#v}"
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "value=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not a release version ('$raw'); nothing to do."
+          fi
+      - uses: actions/checkout@v7
+        if: steps.version.outputs.value
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.value
+        with:
+          node-version: 22
+      - name: Wait for npm to serve the version
+        if: steps.version.outputs.value
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          for attempt in $(seq 1 40); do
+            if [ "$(npm view "whatsapp-chat-widget-react@$VERSION" version --prefer-online 2>/dev/null)" = "$VERSION" ]; then
+              echo "npm has $VERSION"; exit 0
+            fi
+            echo "Waiting for npm ($attempt/40)..."; sleep 15
+          done
+          echo "npm did not serve $VERSION in time." >&2; exit 1
+      - name: Update the example and its lockfile
+        if: steps.version.outputs.value
+        working-directory: examples/stackblitz
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          npm pkg set "dependencies.whatsapp-chat-widget-react=^$VERSION"
+          npm install --package-lock-only --no-audit --no-fund
+      - name: Commit and push
+        if: steps.version.outputs.value
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if git diff --quiet -- examples/stackblitz; then
+            echo "StackBlitz example already uses $VERSION."; exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add examples/stackblitz
+          git commit -m "StackBlitz demo: use whatsapp-chat-widget-react $VERSION"
+          git pull --rebase origin main
+          git push origin HEAD:main
