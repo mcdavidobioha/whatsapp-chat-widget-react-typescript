@@ -17,7 +17,6 @@ npm install whatsapp-chat-widget-react
 
 ```tsx
 import { WhatsAppChat } from 'whatsapp-chat-widget-react';
-import 'whatsapp-chat-widget-react/styles.css';
 
 export default function App() {
   return (
@@ -29,7 +28,7 @@ export default function App() {
 }
 ```
 
-Replace the example with a WhatsApp-enabled number that includes its country code. Import the stylesheet once, such as in your application entry point or root Next.js layout.
+Replace the example with a WhatsApp-enabled number that includes its country code. The widget injects its own styles the first time it renders, so no CSS import is needed. To manage the CSS yourself (for example under a strict Content Security Policy), pass `injectStyles={false}` and import `whatsapp-chat-widget-react/styles.css` once in your entry point or root layout.
 
 | Prop | Meaning | Default |
 | --- | --- | --- |
@@ -37,6 +36,7 @@ Replace the example with a WhatsApp-enabled number that includes its country cod
 | `title` | Heading inside the form | `Contact us` |
 | `buttonLabel` | Text for the floating launcher | `Chat on WhatsApp` |
 | `position` | `bottom-right` or `bottom-left` | `bottom-right` |
+| `injectStyles` | Inject the widget CSS automatically; set `false` to import `styles.css` yourself | `true` |
 | `iconOnly` | Show just the WhatsApp icon on the launcher (the label is kept for screen readers) | `false` |
 
 The form encodes punctuation, emoji, and line breaks before handing the draft to `wa.me`. The widget does not store the form data or send the message itself. The package exports ESM and includes TypeScript declarations.

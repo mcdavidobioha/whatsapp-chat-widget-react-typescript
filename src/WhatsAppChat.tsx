@@ -1,7 +1,18 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useInsertionEffect, useRef, useState, type FormEvent } from 'react';
 import { createWhatsAppUrl, normalizePhoneNumber } from './message.js';
+import { widgetCss } from './styles.generated.js';
+
+const STYLE_ID = 'wcr-widget-styles';
+
+function injectStyles() {
+  if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = widgetCss;
+  document.head.appendChild(style);
+}
 
 export interface WhatsAppChatProps {
   /** International number with country code, with an optional leading +. */
@@ -11,6 +22,8 @@ export interface WhatsAppChatProps {
   position?: 'bottom-right' | 'bottom-left';
   /** Show only the WhatsApp icon on the launcher; the label stays available to screen readers. */
   iconOnly?: boolean;
+  /** Inject the widget styles automatically. Set to false if you import `whatsapp-chat-widget-react/styles.css` yourself. */
+  injectStyles?: boolean;
 }
 
 export function WhatsAppChat({
@@ -19,6 +32,7 @@ export function WhatsAppChat({
   buttonLabel = 'Chat on WhatsApp',
   position = 'bottom-right',
   iconOnly = false,
+  injectStyles: shouldInjectStyles = true,
 }: WhatsAppChatProps) {
   const [open, setOpen] = useState(false);
   const [formError, setFormError] = useState('');
@@ -26,6 +40,10 @@ export function WhatsAppChat({
   const nameInput = useRef<HTMLInputElement>(null);
   const id = useId();
   const validNumber = normalizePhoneNumber(phoneNumber) !== null;
+
+  useInsertionEffect(() => {
+    if (shouldInjectStyles) injectStyles();
+  }, [shouldInjectStyles]);
 
   useEffect(() => {
     if (open) {
