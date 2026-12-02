@@ -69,8 +69,8 @@ jobs:
           if git diff --quiet -- examples/stackblitz; then
             echo "StackBlitz example already uses $VERSION."; exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "Mcdavid Obioha"
+          git config user.email "19815672+mcdavidobioha@users.noreply.github.com"
           git add examples/stackblitz
           git commit -m "StackBlitz demo: use whatsapp-chat-widget-react $VERSION"
           git pull --rebase origin main
