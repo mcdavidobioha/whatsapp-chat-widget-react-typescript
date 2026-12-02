@@ -30,14 +30,69 @@ export default function App() {
 
 Replace the example with a WhatsApp-enabled number that includes its country code. The widget injects its own styles the first time it renders, so no CSS import is needed. To manage the CSS yourself (for example under a strict Content Security Policy), pass `injectStyles={false}` and import `whatsapp-chat-widget-react/styles.css` once in your entry point or root layout.
 
+### Props
+
+**Basic**
+
 | Prop | Meaning | Default |
 | --- | --- | --- |
 | `phoneNumber` | International number of 7–15 digits, with an optional leading `+`. Omit spaces, dashes, and local dialing prefixes. | Required |
 | `title` | Heading inside the form | `Contact us` |
-| `buttonLabel` | Text for the floating launcher | `Chat on WhatsApp` |
+| `buttonLabel` | Launcher text (also its accessible name in the icon variant) | `Chat on WhatsApp` |
 | `position` | `bottom-right` or `bottom-left` | `bottom-right` |
+
+**Appearance**
+
+| Prop | Meaning | Default |
+| --- | --- | --- |
+| `variant` | `pill` (icon and label) or `icon` (round icon only) | `pill` |
+| `theme` | `green`, `brand` (bright WhatsApp green), `dark`, or `light` | `green` |
+| `accentColor` | Any CSS color, overriding the theme | from theme |
+| `size` | `sm`, `md`, or `lg` | `md` |
+| `greeting` | Bubble above the closed launcher, such as `Chat with us 👋` | none |
+| `offset` | `{ x, y }` distance from the screen edges in pixels | `16` |
+| `zIndex` | Stacking order | `1000` |
+| `className`, `style` | Applied to the root element | none |
+
+**Form and message**
+
+| Prop | Meaning | Default |
+| --- | --- | --- |
+| `fields` | `{ name?: boolean, subject?: boolean }`; set one to `false` to hide it | both shown |
+| `hint` | Helper text under the title | `Prepare a draft here, then review and send it in WhatsApp.` |
+| `submitLabel` | Submit button text | `Open in WhatsApp` |
+| `defaultMessage` | Pre-fills the message field | empty |
+| `messageTemplate` | `(details) => string` that builds the text sent to WhatsApp | `Name`, `Subject`, then message |
+
+**Behavior**
+
+| Prop | Meaning | Default |
+| --- | --- | --- |
+| `defaultOpen` | Start with the form open | `false` |
+| `onOpen`, `onClose` | Called when the form opens or closes | none |
+| `onSend` | Called with `{ name, subject, message }` when the visitor opens WhatsApp | none |
 | `injectStyles` | Inject the widget CSS automatically; set `false` to import `styles.css` yourself | `true` |
-| `iconOnly` | Show just the WhatsApp icon on the launcher (the label is kept for screen readers) | `false` |
+
+### Recipes
+
+```tsx
+// Round icon in the bottom-left corner
+<WhatsAppChat phoneNumber="+12025550123" variant="icon" position="bottom-left" />
+
+// Message-only form with a custom message format
+<WhatsAppChat
+  phoneNumber="+12025550123"
+  fields={{ name: false, subject: false }}
+  messageTemplate={({ message }) => `[Website] ${message}`}
+/>
+
+// Analytics
+<WhatsAppChat phoneNumber="+12025550123" onSend={(d) => track('whatsapp_sent', { subject: d.subject })} />
+```
+
+### Theming with CSS variables
+
+Set these on `.wcr-widget` (or pass `accentColor`): `--wcr-accent`, `--wcr-on-accent`, `--wcr-border`, `--wcr-x`, `--wcr-y`.
 
 The form encodes punctuation, emoji, and line breaks before handing the draft to `wa.me`. The widget does not store the form data or send the message itself. The package exports ESM and includes TypeScript declarations.
 

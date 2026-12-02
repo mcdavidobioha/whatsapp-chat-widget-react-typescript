@@ -21,3 +21,10 @@ test('allows digits with an optional leading plus and rejects invalid phone valu
     assert.throws(() => createWhatsAppUrl(invalid, { name: '', subject: '', message: '' }), TypeError);
   }
 });
+
+test('omits empty name and subject lines and supports a custom template', () => {
+  const only = new URL(createWhatsAppUrl('+12025550123', { name: '', subject: '', message: 'Hello' }));
+  assert.equal(only.searchParams.get('text'), 'Hello');
+  const custom = new URL(createWhatsAppUrl('+12025550123', { name: 'Ada', subject: 'Hi', message: 'Yo' }, (d) => `${d.name}: ${d.message}`));
+  assert.equal(custom.searchParams.get('text'), 'Ada: Yo');
+});

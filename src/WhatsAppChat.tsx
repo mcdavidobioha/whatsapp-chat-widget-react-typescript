@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useInsertionEffect, useRef, useState, type FormEvent } from 'react';
-import { createWhatsAppUrl, normalizePhoneNumber } from './message.js';
+import { useEffect, useId, useInsertionEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { createWhatsAppUrl, normalizePhoneNumber, type MessageDetails } from './message.js';
 import { widgetCss } from './styles.generated.js';
 
 const STYLE_ID = 'wcr-widget-styles';
@@ -17,11 +17,42 @@ function injectStyles() {
 export interface WhatsAppChatProps {
   /** International number with country code, with an optional leading +. */
   phoneNumber: string;
+  /** Heading inside the form. */
   title?: string;
+  /** Text on the launcher, and its accessible name in the icon variant. */
   buttonLabel?: string;
   position?: 'bottom-right' | 'bottom-left';
-  /** Show only the WhatsApp icon on the launcher; the label stays available to screen readers. */
+  /** `pill` shows the icon and label; `icon` shows only the round WhatsApp icon. */
+  variant?: 'pill' | 'icon';
+  /** @deprecated Use `variant="icon"`. */
   iconOnly?: boolean;
+  size?: 'sm' | 'md' | 'lg';
+  /** `green` (default), `brand` (bright WhatsApp green), `dark`, or `light`. */
+  theme?: 'green' | 'brand' | 'dark' | 'light';
+  /** Any CSS color. Overrides the theme's accent. */
+  accentColor?: string;
+  /** Distance from the screen edges in pixels. */
+  offset?: { x?: number; y?: number };
+  zIndex?: number;
+  className?: string;
+  style?: CSSProperties;
+  /** A short bubble above the closed launcher, such as "Chat with us 👋". */
+  greeting?: string;
+  /** Replaces the helper text under the title. */
+  hint?: string;
+  /** Text on the form's submit button. */
+  submitLabel?: string;
+  /** Pre-fills the message field. */
+  defaultMessage?: string;
+  /** Hide the name or subject field. Both are shown by default. */
+  fields?: { name?: boolean; subject?: boolean };
+  /** Build the text that is sent to WhatsApp. */
+  messageTemplate?: (details: MessageDetails) => string;
+  defaultOpen?: boolean;
+  onOpen?: () => void;
+  onClose?: () => void;
+  /** Called with the form details when the visitor opens WhatsApp. */
+  onSend?: (details: MessageDetails) => void;
   /** Inject the widget styles automatically. Set to false if you import `whatsapp-chat-widget-react/styles.css` yourself. */
   injectStyles?: boolean;
 }
@@ -31,50 +62,87 @@ export function WhatsAppChat({
   title = 'Contact us',
   buttonLabel = 'Chat on WhatsApp',
   position = 'bottom-right',
+  variant,
   iconOnly = false,
+  size = 'md',
+  theme = 'green',
+  accentColor,
+  offset,
+  zIndex,
+  className,
+  style,
+  greeting,
+  hint = 'Prepare a draft here, then review and send it in WhatsApp.',
+  submitLabel = 'Open in WhatsApp',
+  defaultMessage = '',
+  fields,
+  messageTemplate,
+  defaultOpen = false,
+  onOpen,
+  onClose,
+  onSend,
   injectStyles: shouldInjectStyles = true,
 }: WhatsAppChatProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [formError, setFormError] = useState('');
   const launcher = useRef<HTMLButtonElement>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
+  const firstInput = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const id = useId();
   const validNumber = normalizePhoneNumber(phoneNumber) !== null;
+  const showName = fields?.name !== false;
+  const showSubject = fields?.subject !== false;
+  const shape = variant ?? (iconOnly ? 'icon' : 'pill');
 
   useInsertionEffect(() => {
     if (shouldInjectStyles) injectStyles();
   }, [shouldInjectStyles]);
 
   useEffect(() => {
-    if (open) {
-      nameInput.current?.focus();
-    }
+    if (open) firstInput.current?.focus();
   }, [open]);
+
+  function show() {
+    setOpen(true);
+    onOpen?.();
+  }
 
   function close() {
     setOpen(false);
     launcher.current?.focus();
+    onClose?.();
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const name = String(data.get('name') ?? '').trim();
-    const subject = String(data.get('subject') ?? '').trim();
-    const message = String(data.get('message') ?? '').trim();
+    const details: MessageDetails = {
+      name: showName ? String(data.get('name') ?? '').trim() : '',
+      subject: showSubject ? String(data.get('subject') ?? '').trim() : '',
+      message: String(data.get('message') ?? '').trim(),
+    };
 
-    if (!name || !subject || !message) {
-      setFormError('Enter a name, subject, and message.');
+    if ((showName && !details.name) || (showSubject && !details.subject) || !details.message) {
+      setFormError('Please fill in every field.');
       return;
     }
     if (!validNumber) return;
 
     setFormError('');
-    window.open(createWhatsAppUrl(phoneNumber, { name, subject, message }), '_blank', 'noopener,noreferrer');
+    onSend?.(details);
+    window.open(createWhatsAppUrl(phoneNumber, details, messageTemplate), '_blank', 'noopener,noreferrer');
   }
 
+  const rootStyle = {
+    ...(accentColor ? { '--wcr-accent': accentColor } : null),
+    ...(offset?.x !== undefined ? { '--wcr-x': `${offset.x}px` } : null),
+    ...(offset?.y !== undefined ? { '--wcr-y': `${offset.y}px` } : null),
+    ...(zIndex !== undefined ? { zIndex } : null),
+    ...style,
+  } as CSSProperties;
+
   return (
-    <div className="wcr-widget" data-position={position}
+    <div className={className ? `wcr-widget ${className}` : 'wcr-widget'} style={rootStyle}
+      data-position={position} data-size={size} data-theme={theme}
       onKeyDown={(event) => {
         if (open && event.key === 'Escape') {
           event.stopPropagation();
@@ -86,29 +154,35 @@ export function WhatsAppChat({
           <h2 id={`${id}-title`}>{title}</h2>
           <button type="button" className="wcr-close" aria-label="Close WhatsApp form" onClick={close}>×</button>
         </div>
-        <p className="wcr-hint" id={`${id}-hint`}>Prepare a draft here, then review and send it in WhatsApp.</p>
+        <p className="wcr-hint" id={`${id}-hint`}>{hint}</p>
         <form className="wcr-form" aria-describedby={`${id}-hint`} onSubmit={submit}>
-          <label htmlFor={`${id}-name`}>Name
-            <input id={`${id}-name`} name="name" autoComplete="name" ref={nameInput} maxLength={120} required />
-          </label>
-          <label htmlFor={`${id}-subject`}>Subject
-            <input id={`${id}-subject`} name="subject" maxLength={180} required />
-          </label>
+          {showName && (
+            <label htmlFor={`${id}-name`}>Name
+              <input id={`${id}-name`} name="name" autoComplete="name" ref={firstInput} maxLength={120} required />
+            </label>
+          )}
+          {showSubject && (
+            <label htmlFor={`${id}-subject`}>Subject
+              <input id={`${id}-subject`} name="subject" maxLength={180} required ref={showName ? undefined : firstInput} />
+            </label>
+          )}
           <label htmlFor={`${id}-message`}>Message
-            <textarea id={`${id}-message`} name="message" rows={3} maxLength={1000} required />
+            <textarea id={`${id}-message`} name="message" rows={3} maxLength={1000} required
+              defaultValue={defaultMessage} ref={showName || showSubject ? undefined : firstInput} />
           </label>
           {!validNumber && <p className="wcr-error" role="status">WhatsApp contact is unavailable: the phone number is invalid.</p>}
           {formError && <p className="wcr-error" role="alert">{formError}</p>}
-          <button className="wcr-primary" type="submit" disabled={!validNumber}>Open in WhatsApp</button>
+          <button className="wcr-primary" type="submit" disabled={!validNumber}>{submitLabel}</button>
         </form>
       </section>
-      <button className="wcr-primary wcr-launcher" data-icon-only={iconOnly || undefined} type="button" ref={launcher}
+      {greeting && !open && <p className="wcr-greeting">{greeting}</p>}
+      <button className="wcr-primary wcr-launcher" data-variant={shape} type="button" ref={launcher}
         aria-expanded={open} aria-controls={`${id}-panel`}
-        onClick={() => open ? close() : setOpen(true)}>
+        onClick={() => open ? close() : show()}>
         <svg className="wcr-icon" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false">
           <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
         </svg>
-        {iconOnly ? <span className="wcr-sr-only">{buttonLabel}</span> : buttonLabel}
+        {shape === 'icon' ? <span className="wcr-sr-only">{buttonLabel}</span> : buttonLabel}
       </button>
     </div>
   );

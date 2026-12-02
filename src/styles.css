@@ -1,10 +1,15 @@
 .wcr-widget {
   --wcr-accent: #00614f;
+  --wcr-on-accent: #fff;
+  --wcr-x: 1rem;
+  --wcr-y: 1rem;
+  --wcr-font-size: .95rem;
+  --wcr-icon-size: 1.5rem;
   --wcr-border: #bbc9c5;
   position: fixed;
   z-index: 1000;
-  right: 1rem;
-  inset-block-end: 1rem;
+  right: var(--wcr-x);
+  inset-block-end: var(--wcr-y);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -14,7 +19,7 @@
   font: 400 .95rem/1.5 system-ui, sans-serif;
 }
 .wcr-widget[data-position='bottom-left'] {
-  left: 1rem;
+  left: var(--wcr-x);
   right: auto;
   align-items: flex-start;
 }
@@ -60,7 +65,7 @@
   border: 1px solid transparent;
   border-radius: .45rem;
   background: var(--wcr-accent);
-  color: #fff;
+  color: var(--wcr-on-accent);
   cursor: pointer;
   font-weight: 700;
 }
@@ -68,6 +73,15 @@
 .wcr-widget .wcr-primary:disabled { cursor: not-allowed; opacity: .6; }
 .wcr-widget .wcr-launcher { border-radius: 2rem; box-shadow: 0 .3rem 1.2rem #132a2535; }
 .wcr-widget .wcr-error { color: #8e281f; margin: 0; }
-.wcr-widget .wcr-icon { display: block; flex: none; width: 1.5rem; height: 1.5rem; fill: currentColor; }
-.wcr-widget .wcr-launcher[data-icon-only] { width: 3.5rem; height: 3.5rem; padding: 0; border-radius: 50%; }
+.wcr-widget .wcr-icon { display: block; flex: none; width: var(--wcr-icon-size); height: var(--wcr-icon-size); fill: currentColor; }
+.wcr-widget .wcr-launcher { font-size: var(--wcr-font-size); }
+.wcr-widget .wcr-launcher[data-variant='icon'] { width: calc(var(--wcr-icon-size) * 2.35); height: calc(var(--wcr-icon-size) * 2.35); padding: 0; border-radius: 50%; }
+.wcr-widget[data-size='sm'] { --wcr-font-size: .85rem; --wcr-icon-size: 1.25rem; }
+.wcr-widget[data-size='lg'] { --wcr-font-size: 1.1rem; --wcr-icon-size: 1.85rem; }
+.wcr-widget[data-theme='brand'] { --wcr-accent: #25d366; --wcr-on-accent: #062b16; }
+.wcr-widget[data-theme='dark'] { --wcr-accent: #1c2b27; --wcr-on-accent: #fff; }
+.wcr-widget[data-theme='light'] { --wcr-accent: #fff; --wcr-on-accent: #0b4a3d; }
+.wcr-widget[data-theme='light'] .wcr-launcher { border-color: var(--wcr-border); }
+.wcr-widget .wcr-greeting { margin: 0; padding: .45rem .8rem; border: 1px solid var(--wcr-border); border-radius: .8rem; background: #fff; box-shadow: 0 .3rem 1rem #132a2520; font-weight: 600; }
 .wcr-widget .wcr-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wcr-widget[data-theme='light'] .wcr-panel .wcr-primary { background: #00614f; color: #fff; }
