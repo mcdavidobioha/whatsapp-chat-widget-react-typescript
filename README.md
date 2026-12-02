@@ -175,6 +175,58 @@ Set these on the widget or any ancestor, or use the props above:
 
 Layout uses CSS logical properties, so margins, padding and the `bottom-end` / `bottom-start` positions flip automatically in right-to-left pages.
 
+## Use without React (CDN / HTML / WordPress)
+
+Not on React? `dist/standalone.global.js` is the same widget as one dependency-free script: same markup, same styles, same keyboard and screen reader behavior. It works on plain HTML, WordPress, Webflow, Shopify, Squarespace and anything else that lets you add a `<script>` tag.
+
+**Zero JavaScript to write:**
+
+```html
+<script
+  src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js"
+  data-phone="+2348012345678"
+  data-title="Chat with Acme"
+  data-hint="We usually reply within minutes."
+  data-theme="brand"
+  data-position="bottom-right"
+  data-greeting="Questions? Ask us here."
+  defer
+></script>
+```
+
+Also on jsDelivr: `https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js`. Pin a version in production.
+
+**Or start it from JavaScript** for anything the attributes cannot express (callbacks, agents, hours):
+
+```html
+<script src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js"></script>
+<script>
+  WhatsAppChatWidget.init({
+    agents: [
+      { id: 'sales', name: 'Ada Obi', role: 'Sales', phoneNumber: '+2348011111111' },
+      { id: 'support', name: 'Tunde Bello', role: 'Support', phoneNumber: '+2348022222222' },
+    ],
+    businessHours: { timezone: 'Africa/Lagos', schedule: { mon: ['09:00', '17:00'], tue: ['09:00', '17:00'] } },
+    includePageContext: true,
+    onSubmit: (details, agent) => console.log('lead', details, agent),
+  });
+</script>
+```
+
+| API | What it does |
+| --- | --- |
+| `WhatsAppChatWidget.init(config)` | Create the widget. Calling it again replaces the existing one. |
+| `.open()` / `.close()` | Open or close the form (for your own "Chat with us" buttons). |
+| `.destroy()` | Remove the widget, its styles, timers and listeners. |
+
+`config` takes the same options as the React props: `phoneNumber`, `agents`, `businessHours`, `includePageContext`, `title`, `hint`, `buttonLabel`, `submitLabel`, `position`, `dir`, `variant`, `size`, `theme`, `accentColor`, `offset`, `zIndex`, `greeting`, `showNotificationDot`, `fields`, `messageTemplate`, `defaultMessage`, `defaultOpen`, `labels`, `showAfter`, `onOpen`, `onClose`, `onSend`. It adds `onSubmit` (same as `onSend`), `deepLink` (open the `whatsapp://send` app link instead of `wa.me`) and `shadowDom`.
+
+**`data-*` attributes.** Any option works as a kebab-case attribute: `data-show-after="3000"`, `data-show-notification-dot="true"`. Objects and arrays take JSON: `data-agents='[{"id":"a","name":"Ada","phoneNumber":"+2348011111111"}]'`. `data-config='{...}'` takes the whole config as JSON, and a `data-*` attribute wins over the same key in it. `data-account-name` and `data-welcome-message` are aliases for `data-title` and `data-hint`. Auto-start needs `data-phone` or `data-config` on the tag.
+
+**Style isolation.** By default the widget renders inside a Shadow DOM, so your site's CSS cannot restyle it and its CSS cannot leak out. Set `shadowDom: false` (or `data-shadow-dom="false"`) to render in the page instead, for example to style it with your own CSS; the stylesheet is then injected once, however many times `init` runs. `--wa-primary`, `--wa-bg`, `--wa-text`, `--wa-radius` and `--wa-z-index` set on `:root` pass through the Shadow DOM boundary.
+
+**Size.** About 7.7 kB gzipped, with the stylesheet inlined. The React package is unchanged and stays tree-shakeable.
+
 ## Accessibility
 
 - The form is a labelled `<form>`; every field has a visible `<label>`, and errors are announced (`role="alert"`).

@@ -37,6 +37,10 @@ export default function App() {
 
 Full machine-readable list with types, defaults and descriptions: props.schema.json (shipped in the package).
 
+## Without React (script tag)
+For plain HTML, WordPress, Webflow, Shopify: `<script src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js" data-phone="+2348012345678" data-title="Chat with us" defer></script>` starts the widget with no JavaScript. Options are kebab-case `data-*` attributes (`data-show-after="3000"`); objects and arrays are JSON (`data-agents='[...]'`, `data-business-hours='{...}'`); `data-config='{...}'` takes the whole config.
+Global API: `WhatsAppChatWidget.init(config)`, `.open()`, `.close()`, `.destroy()`. `config` has the same keys as the React props, plus `onSubmit` (same as `onSend`), `deepLink` (use `whatsapp://send`) and `shadowDom` (default true; set false to render in the page). Renders inside a Shadow DOM by default.
+
 ## Recipes
 
 ```tsx

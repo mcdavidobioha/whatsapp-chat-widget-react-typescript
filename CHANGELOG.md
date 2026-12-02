@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+- Add a standalone build, `dist/standalone.global.js`, for sites without React (plain HTML, WordPress, Webflow, Shopify). Load it from unpkg or jsDelivr and start it with `data-*` attributes, or call `WhatsAppChatWidget.init(config)` with `open()`, `close()` and `destroy()`.
+- The standalone build uses the same markup and stylesheet as the React component, with a test that compares the two DOM trees. It renders in a Shadow DOM by default (`shadowDom: false` opts out), and adds `deepLink` and `onSubmit`.
+- Move the framework-free logic (types, business hours, page context, message and URL building, icon, styles) into `src/core/`, shared by both builds. React exports and import paths are unchanged.
+- Minify the stylesheet inlined into the JS bundles. The published `styles.css` stays readable.
+- Add `unpkg`, `jsdelivr` and `./standalone` package fields, and a size budget for the standalone build.
+
 ## 0.6.0
 - Add `agents`: a radio-group picker; the chat opens with the selected agent's number, and the first online agent is preselected.
 - Add `businessHours` (timezone-aware via `Intl.DateTimeFormat`, no date library): online/offline status, an offline notice, and `allowOfflineMessages`. Agents can have their own hours.

@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { ShowAfter } from './core/types.js';
 
-export interface ShowAfter {
-  /** Wait this many milliseconds. */
-  ms?: number;
-  /** Wait until the visitor has scrolled this percentage of the page (0–100). */
-  scrollPercent?: number;
-}
+export type { ShowAfter };
 
 /** Match a pathname against patterns where `*` matches any characters. */
 export function matchesPath(pathname: string, patterns: readonly string[]) {

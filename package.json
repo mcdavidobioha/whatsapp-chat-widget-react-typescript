@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-chat-widget-react",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "An accessible React contact widget that opens a WhatsApp message draft.",
   "license": "MIT",
   "type": "module",
@@ -10,24 +10,36 @@
   "keywords": [
     "accessible",
     "business-hours",
+    "cdn",
     "chat-widget",
     "multi-agent",
     "react",
     "rtl",
+    "script-tag",
+    "shopify",
     "typescript",
     "utm",
-    "whatsapp"
+    "vanilla-js",
+    "webflow",
+    "whatsapp",
+    "wordpress"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./standalone": {
+      "types": "./dist/standalone.d.ts",
+      "default": "./dist/standalone.global.js"
+    }
   },
   "types": "./dist/index.d.ts",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./dist/standalone.global.js",
+    "./dist/standalone.js"
   ],
   "files": [
     "dist",
@@ -39,7 +51,7 @@
   "scripts": {
     "predev": "node scripts/inline-css.mjs",
     "dev": "vite demo",
-    "build": "node scripts/inline-css.mjs && node scripts/props-schema.mjs && tsc -p tsconfig.json",
+    "build": "node scripts/inline-css.mjs && node scripts/props-schema.mjs && tsc -p tsconfig.json && vite build --config vite.standalone.config.ts",
     "test": "npm run build && node --test test/*.test.mjs && vitest run",
     "prepack": "npm run build",
     "lint": "tsc -p tsconfig.json --noEmit",
@@ -56,6 +68,7 @@
     "@types/react-dom": "^19.2.0",
     "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
+    "lightningcss": "^1.33.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "size-limit": "^14.3.0",
@@ -77,6 +90,14 @@
         "react/jsx-runtime",
         "react-dom"
       ]
+    },
+    {
+      "name": "Standalone <script> build (gzip)",
+      "path": "dist/standalone.global.js",
+      "limit": "8 kB",
+      "gzip": true
     }
-  ]
+  ],
+  "unpkg": "dist/standalone.global.js",
+  "jsdelivr": "dist/standalone.global.js"
 }
