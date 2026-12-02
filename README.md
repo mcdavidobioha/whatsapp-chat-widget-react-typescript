@@ -177,7 +177,93 @@ Set these on the widget or any ancestor, or use the props above:
 
 Layout uses CSS logical properties, so margins, padding and the `bottom-end` / `bottom-start` positions flip automatically in right-to-left pages.
 
-## Live chat, AI helpers and lead capture
+## Bring-Your-Own-AI (BYO-AI)
+
+`whatsapp-chat-widget-react` ships with **zero AI SDK bloat** and **never asks for API keys in the browser**. Instead, you connect your own backend proxy (Next.js, Cloudflare Worker, n8n, or LiteLLM) using the `ai` prop so your Claude, OpenAI, or Gemini keys stay safely on your server.
+
+```text
+Widget UI  ──▶  Your Backend (/api/whatsapp-ai)  ──▶  Claude / OpenAI / Ollama
+(Browser)       (Holds secret API key safely)         (Returns polished text / routing)
+```
+
+### What it unlocks
+
+- **One-click message polisher:** adds a **"Polish with AI"** button inside the textarea (with instant **Undo**) to turn rough visitor notes into clear, structured inquiries.
+- **Smart department routing:** automatically classifies intent and routes messages to the right agent (for example *Sales* vs. *Support*).
+- **Instant FAQ deflection:** optionally answers common questions right inside the widget before handing off to a human on WhatsApp.
+
+### Option 1: fast setup with `createOpenAICompatibleAI`
+
+Works out of the box with any OpenAI-compatible proxy endpoint (OpenAI, Claude via OpenRouter/LiteLLM, Cloudflare AI Gateway, Groq, or Ollama):
+
+```tsx
+import { WhatsAppChat } from 'whatsapp-chat-widget-react';
+import { createOpenAICompatibleAI } from 'whatsapp-chat-widget-react/adapters';
+
+// Create once, outside your component.
+const ai = createOpenAICompatibleAI({
+  endpoint: '/api/whatsapp-ai', // Your server proxy (never expose raw keys here)
+  model: 'claude-3-5-haiku-latest',
+  enableRouting: true,
+});
+
+export function App() {
+  return (
+    <WhatsAppChat
+      phoneNumber="2348000000000"
+      title="Support Team"
+      agents={[
+        { id: 'sales', name: 'Sales', phoneNumber: '2348000000001' },
+        { id: 'support', name: 'Tech Support', phoneNumber: '2348000000002' },
+      ]}
+      ai={ai}
+    />
+  );
+}
+```
+
+Put the facts you want answered instantly (opening hours, prices, delivery times) in the optional `systemPrompt`. The model is told to answer only from it and to leave `instantReply` empty otherwise.
+
+### Option 2: custom `fetch` hooks (full control)
+
+Prefer full control over your prompt or custom Anthropic/Gemini SDK calls? Pass your own async callbacks directly:
+
+```tsx
+<WhatsAppChat
+  phoneNumber="2348000000000"
+  ai={{
+    polishMessage: async (draft, context) => {
+      const res = await fetch('/api/polish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ draft, pageTitle: context.title }),
+      });
+      const { polished } = await res.json();
+      return polished;
+    },
+    routeAndTriage: async ({ message, agents }) => {
+      const res = await fetch('/api/triage', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, agents }),
+      });
+      return res.json(); // { suggestedAgentId?: 'sales', instantReply?: '...' }
+    },
+  }}
+/>
+```
+
+`agents` in the triage payload carries only `id`, `name` and `role`. Phone numbers are never sent to your AI.
+
+> **Security tip:** always point `endpoint` to a server route, edge function, or AI Gateway with rate limiting. Never place raw `sk-...` API keys in public frontend code. See [docs/ai-and-webhooks.md](./docs/ai-and-webhooks.md) for copy-pasteable Next.js and Cloudflare Worker proxy templates.
+
+### How it behaves
+
+- **`polishMessage(draft, pageContext)`** adds a "Polish with AI" button under the message field once the visitor has typed 10 characters. It shows a loading state, replaces the draft, and offers Undo to restore the visitor's own words. If your function throws, the text is left alone and a short notice appears.
+- **`routeAndTriage({ name, subject, message })`** runs on submit, before sending. A `suggestedAgentId` that matches an entry in `agents` routes the message to that agent and shows a "Routed to Support" badge. An `instantReply` is shown in the widget with "That solved it" (ends it, nothing is sent) and "Still need a human on WhatsApp" (continues to WhatsApp or live chat). `refinedMessage` replaces the message that is sent. If your function throws, the visitor is sent through unchanged.
+- Keep a short timeout on your own endpoint. The widget waits for `routeAndTriage` while showing "Checking…".
+
+## Live chat, lead capture and widget control
 
 Everything here is optional and off by default. With none of these props set, the widget behaves exactly as in 0.7.
 
@@ -221,44 +307,6 @@ To write your own transport, implement `WhatsAppTransportAdapter`: `mode`, `send
 2. When WhatsApp calls your Cloud API webhook with the reply, store `{ id, text, timestamp, session }` (n8n data table, Redis, a Google Sheet).
 3. Add a second Webhook node at `/chat-replies` that returns the stored messages where `session` equals the query `session` and `timestamp` is greater than `since`.
 4. Put both URLs in `createWebhookTransport`. Zapier works the same way using Catch Hook and a Storage step.
-
-### Bring your own AI
-
-The fastest way is `createOpenAICompatibleAI`, which speaks the standard `/v1/chat/completions` format (OpenAI, Claude through OpenRouter or LiteLLM, Cloudflare AI Gateway, Groq, Ollama). **Point it at your own server, never straight at a provider.** A key in the browser is visible to every visitor. [docs/ai-and-webhooks.md](./docs/ai-and-webhooks.md) has copy-paste proxies for Claude and OpenAI (Next.js App Router and Cloudflare Workers).
-
-```tsx
-import { WhatsAppChat } from 'whatsapp-chat-widget-react';
-import { createOpenAICompatibleAI } from 'whatsapp-chat-widget-react/adapters';
-
-// Create once, outside your component.
-const ai = createOpenAICompatibleAI({
-  endpoint: '/api/whatsapp-ai',        // your proxy
-  model: 'gpt-4.1-mini',
-  enableRouting: true,                 // also pick an agent and answer simple questions
-  systemPrompt: 'Open Mon to Sat, 9am to 5pm. Delivery takes 3 to 5 days.', // business facts for instant replies
-});
-
-<WhatsAppChat agents={agents} ai={ai} />
-```
-
-Or write the two functions yourself (any SDK, any model):
-
-```tsx
-<WhatsAppChat
-  agents={agents}
-  ai={{
-    polishMessage: async (draft, page) => (await fetch('/api/polish', { method: 'POST', body: JSON.stringify({ draft }) })).text(),
-    routeAndTriage: async ({ subject, message, agents }) =>
-      (await fetch('/api/triage', { method: 'POST', body: JSON.stringify({ subject, message, agents }) })).json(),
-  }}
-/>
-```
-
-`agents` in the triage payload carries only `id`, `name` and `role`. Phone numbers are never sent to your AI.
-
-- **`polishMessage(draft, pageContext)`** adds a "Polish with AI" button under the message field once the visitor has typed 10 characters. It shows a loading state, replaces the draft, and offers Undo to restore the visitor's own words. If your function throws, the text is left alone and a short notice appears.
-- **`routeAndTriage({ name, subject, message })`** runs on submit, before sending. A `suggestedAgentId` that matches an entry in `agents` routes the message to that agent and shows a "Routed to Support" badge. An `instantReply` is shown in the widget with "That solved it" (ends it, nothing is sent) and "Still need a human on WhatsApp" (continues to WhatsApp or live chat). `refinedMessage` replaces the message that is sent. If your function throws, the visitor is sent through unchanged.
-- Keep a short timeout on your own endpoint. The widget waits for `routeAndTriage` while showing "Checking…".
 
 ### Lead webhooks (Slack, HubSpot, anything)
 
@@ -361,7 +409,7 @@ For another version, compute it with `curl -sL <url> | openssl dgst -sha384 -bin
 
 **Style isolation.** By default the widget renders inside a Shadow DOM, so your site's CSS cannot restyle it and its CSS cannot leak out. Set `shadowDom: false` (or `data-shadow-dom="false"`) to render in the page instead, for example to style it with your own CSS; the stylesheet is then injected once, however many times `init` runs. `--wa-primary`, `--wa-bg`, `--wa-text`, `--wa-radius` and `--wa-z-index` set on `:root` pass through the Shadow DOM boundary.
 
-**Size.** About 9.3 kB gzipped, with the stylesheet inlined. The standalone build supports the lead webhook, `onBeforeHandoff` and the `toggle`, `openWithDraft` and `isOpen` methods. Live chat (`transport`) is React-only for now. The AI helpers work here too: `ai: WhatsAppChatWidget.createOpenAICompatibleAI({ ... })`.
+**Size.** About 11 kB gzipped, with the stylesheet inlined. The standalone build supports the lead webhook, `onBeforeHandoff`, the `toggle`, `openWithDraft` and `isOpen` methods, and the AI options. Live chat (`transport`) is React-only for now. The AI helpers work here too: `ai: WhatsAppChatWidget.createOpenAICompatibleAI({ ... })`.
 
 ## Accessibility
 
