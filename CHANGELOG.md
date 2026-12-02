@@ -1,5 +1,21 @@
 # Changelog
 
+All notable changes to this package. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/) (while below 1.0, a minor version may add features and a patch only fixes bugs).
+
+Every pull request that changes behavior, API, defaults, bundle size or the docs people rely on adds a line under **Unreleased**. When a version is released, that heading becomes the version number and date.
+
+## Unreleased
+
+### Added
+- Interactive playground on GitHub Pages: change every option, try live chat and the simulated AI with no backend, and copy the generated React or HTML code. Includes launcher style and size controls, presets and a `?preset=` link.
+- Social preview banner (`docs/social-preview.png`) and Open Graph tags for the playground.
+- Weekly downloads badge in the README.
+- Contributor rules in `AGENTS.md` and `CLAUDE.md` (KISS, YAGNI, SOLID, zero dependencies, accessibility, backward compatibility) and a pull request template.
+
+### Changed
+- Releases are automatic: bumping `version` on `main` publishes to npm if that version is new, then tags it and creates the GitHub Release. The StackBlitz demo installs `latest`, so it no longer needs an update workflow.
+- `main` is protected: changes go through pull requests with passing CI and a review.
+
 ## 0.8.0
 - Add `transport`: keep the default `"handoff"` (opens WhatsApp), or pass a `mode: "live"` adapter to chat inside the widget with a `role="log"` thread, composer, delivery status, retry, a transcript handoff to WhatsApp, and `sessionStorage` persistence keyed by the new `widgetId` prop.
 - Add the `whatsapp-chat-widget-react/adapters` subpath with two tree-shakeable helpers: `createWebhookTransport({ sendUrl, pollUrl?, pollIntervalMs?, headers? })` for n8n, Make, Zapier or a WhatsApp Cloud API proxy, and `createOpenAICompatibleAI({ endpoint, model, headers?, systemPrompt?, enableRouting? })` for any `/v1/chat/completions` endpoint.

@@ -1,6 +1,10 @@
 # Features
 
-Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how to turn it on. Every feature is optional and off by default unless marked **default**.
+Everything `whatsapp-chat-widget-react` does, as of v0.8.0 (plus anything under *Unreleased* in the [changelog](CHANGELOG.md)). Each item says how to turn it on. Every feature is optional and off by default unless marked **default**. Features added after 0.5 are tagged with the version that introduced them.
+
+This file is part of the definition of done: any pull request that adds, changes or removes a feature updates it, together with `CHANGELOG.md`. See `AGENTS.md`.
+
+**Contents:** [Core](#core) · [Appearance](#appearance) · [Teams and hours](#teams-and-hours) · [Page context](#page-context-and-attribution) · [When it shows](#when-it-shows) · [Live chat](#live-in-widget-chat-v08) · [Bring your own AI](#bring-your-own-ai-v08) · [Lead capture](#lead-capture-v08) · [Control from code](#control-from-your-code-v08) · [Script tag](#without-react-the-script-tag-build-v07) · [Accessibility](#accessibility) · [SSR](#server-rendering) · [Tooling](#for-ai-assistants-and-tooling) · [Playground and docs](#playground-and-documentation) · [Quality](#quality) · [Not included](#not-included-on-purpose)
 
 ## Core
 
@@ -106,11 +110,20 @@ Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how t
 - **`props.schema.json`** is generated from the TSDoc on the props, so it cannot drift from the code.
 - **Complete TypeScript types** for every prop, callback payload and adapter.
 
+## Playground and documentation
+
+- **Live playground.** [mcdavidobioha.github.io/whatsapp-chat-widget-react-typescript](https://mcdavidobioha.github.io/whatsapp-chat-widget-react-typescript/) runs the widget from this repo's source. Change every option, try live chat and the simulated AI with no backend or key, and copy the generated React or HTML code. Open it with a preset: `?preset=minimal`, `?preset=agents` or `?preset=ai-live`.
+- **Generated code shows only what you changed.** The React TSX and HTML `<script>` tabs print props that differ from the defaults.
+- **Deployed automatically.** A GitHub Actions workflow rebuilds it when `src/` or `playground/` changes on `main`.
+- **Full wiki.** A page per feature, a props reference, framework guides, recipes and troubleshooting.
+- **Runnable examples.** A StackBlitz demo that always installs the latest release, and starters in `examples/`.
+
 ## Quality
 
-- **126 tests** (Vitest, Testing Library, jsdom, node:test), including a React-versus-script DOM parity check.
+- **143 tests** (Vitest, Testing Library, jsdom, node:test), including a React-versus-script DOM parity check and the playground's code generator.
 - **Size budgets in CI** with `size-limit`, per entry point.
-- **Provenance.** Published from GitHub Actions through npm trusted publishing, with a provenance statement.
+- **Automated releases.** Bumping `version` in `package.json` on `main` tests, publishes to npm with a provenance statement (trusted publishing, no token), then tags and creates the GitHub Release.
+- **Protected `main`.** Changes arrive through reviewed pull requests with passing CI.
 - **Subresource Integrity** hashes documented for the CDN build.
 - **Backend recipes** in `docs/ai-and-webhooks.md`: Claude and OpenAI proxies for Next.js and Cloudflare Workers, plus n8n and WhatsApp Cloud API setup.
 - **MIT licensed.**
