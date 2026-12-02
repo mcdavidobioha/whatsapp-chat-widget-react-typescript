@@ -70,6 +70,8 @@ export function App() {
               title={config.title.trim() || undefined}
               greeting={config.greeting.trim() || undefined}
               position={config.position === 'left' ? 'bottom-left' : 'bottom-right'}
+              variant={config.variant}
+              size={config.size}
               theme={config.theme}
               dir={config.dir}
               showNotificationDot={config.showNotificationDot}

@@ -35,6 +35,10 @@ export function Controls({ config, onChange, onPreset }: ControlsProps) {
         <TextField label="Welcome message (greeting bubble)" value={config.greeting} placeholder="Chat with us 👋" onChange={(greeting) => onChange({ greeting })} />
         <Segmented legend="Position" value={config.position} onChange={(position) => onChange({ position })}
           options={[{ value: 'right', label: 'Right' }, { value: 'left', label: 'Left' }]} />
+        <Segmented legend="Launcher style" value={config.variant} onChange={(variant) => onChange({ variant })}
+          options={[{ value: 'pill', label: 'Icon + label' }, { value: 'icon', label: 'Icon only' }]} />
+        <Segmented legend="Launcher size" value={config.size} onChange={(size) => onChange({ size })}
+          options={[{ value: 'sm', label: 'Small' }, { value: 'md', label: 'Medium' }, { value: 'lg', label: 'Large' }]} />
         <Segmented legend="Theme" value={config.theme} onChange={(theme) => onChange({ theme })}
           options={[{ value: 'green', label: 'Green' }, { value: 'auto', label: 'Auto' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
         <Segmented legend="Direction" value={config.dir} onChange={(dir) => onChange({ dir })}

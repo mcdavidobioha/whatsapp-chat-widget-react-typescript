@@ -23,6 +23,14 @@ describe('code generator', () => {
     expect(code).not.toContain('title=');
   });
 
+  it('prints launcher style and size only when changed', () => {
+    expect(reactCode(DEFAULTS)).not.toContain('variant');
+    const code = reactCode({ ...DEFAULTS, variant: 'icon', size: 'lg' });
+    expect(code).toContain('variant="icon"');
+    expect(code).toContain('size="lg"');
+    expect(htmlCode({ ...DEFAULTS, variant: 'icon' })).toContain('data-variant="icon"');
+  });
+
   it('generates agents, hours, transport and AI with the right imports', () => {
     const code = reactCode(PRESETS[2].config);
     expect(code).toContain("import { createWebhookTransport, createOpenAICompatibleAI } from 'whatsapp-chat-widget-react/adapters';");
@@ -147,6 +155,17 @@ describe('playground app', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy code' }));
     await screen.findByRole('button', { name: 'Copied!' });
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('data-phone="+15550100123"'));
+  });
+
+  it('switches the launcher to icon only and resizes it', () => {
+    render(<App />);
+    const launcher = () => document.querySelector('.wcr-launcher')!;
+    expect(launcher().getAttribute('data-variant')).toBe('pill');
+    fireEvent.click(screen.getByRole('radio', { name: 'Icon only' }));
+    expect(launcher().getAttribute('data-variant')).toBe('icon');
+    fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
+    expect(document.querySelector('.wcr-widget')!.getAttribute('data-size')).toBe('lg');
+    expect(document.querySelector('#code-view')!.textContent).toContain('variant="icon"');
   });
 
   it('simulates offline hours', () => {
