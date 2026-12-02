@@ -421,6 +421,20 @@ describe('useWhatsAppWidget', () => {
     expect(screen.getByRole('button', { name: 'Chat on WhatsApp' }).getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('does not queue a draft during a live chat (it would otherwise appear after End chat)', async () => {
+    const fake = fakeTransport();
+    function Draft() {
+      const w = useWhatsAppWidget();
+      return <button onClick={() => w.openWithDraft({ message: 'stale draft' })}>draft-now</button>;
+    }
+    render(<WhatsAppWidgetProvider><WhatsAppChat phoneNumber={phone} defaultOpen transport={fake.transport} /><Draft /></WhatsAppWidgetProvider>);
+    submitForm('hello');
+    await screen.findByRole('log');
+    fireEvent.click(screen.getByText('draft-now'));
+    fireEvent.click(screen.getByRole('button', { name: 'End chat' }));
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('');
+  });
+
   it('throws a helpful error outside the provider, while the widget itself works without one', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() => render(<Controls />)).toThrow('inside <WhatsAppWidgetProvider>');

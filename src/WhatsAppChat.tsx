@@ -226,6 +226,7 @@ export function WhatsAppChat({
   const nameRef = useRef<HTMLInputElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const bridge = useContext(WidgetBridgeContext);
   const id = useId();
   const live = typeof transport === 'object' && transport.mode === 'live';
@@ -328,8 +329,11 @@ export function WhatsAppChat({
     open: () => { if (!open) setOpen(true); },
     close: () => { if (open) setOpen(false); },
     openWithDraft: (next) => {
-      if (view.kind !== 'live') setView({ kind: 'form' });
-      setDraft(next);
+      // During a live chat the form is not on screen, so there is nothing to fill: just open the conversation.
+      if (view.kind !== 'live') {
+        setView({ kind: 'form' });
+        setDraft(next);
+      }
       if (!open) setOpen(true);
     },
   };
@@ -435,6 +439,9 @@ export function WhatsAppChat({
 
   function endChat() {
     saveSession(widgetId, null);
+    formRef.current?.reset(); // start the next conversation with an empty form
+    setMessageLength(defaultMessage.length);
+    setPolish({ busy: false });
     setSession(null);
     setView({ kind: 'form' });
     setRoutedId(undefined);
@@ -586,7 +593,7 @@ export function WhatsAppChat({
         <div hidden={view.kind !== 'form'}>
         <p className="wcr-hint" id={`${id}-hint`}>{hint}</p>
         {closed && <p className="wcr-offline" role="status">{offlineHours?.offlineMessage ?? text.offlineMessage}</p>}
-        <form className="wcr-form" aria-describedby={`${id}-hint`} aria-busy={busy || undefined} onSubmit={submit}>
+        <form className="wcr-form" ref={formRef} aria-describedby={`${id}-hint`} aria-busy={busy || undefined} onSubmit={submit}>
           {picker}
           {routedId && view.kind === 'form' && (
             <p className="wcr-routed" role="status">{text.routedTo.replace('{name}', agentList.find((a) => a.id === routedId)?.name ?? '')}</p>
