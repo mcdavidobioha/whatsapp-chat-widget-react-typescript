@@ -4,7 +4,10 @@ import axe from 'axe-core';
 import { WhatsAppChat } from '../src/index.js';
 import type { WhatsAppWidgetConfig } from '../src/core/types.js';
 
-type Api = { init(c: WhatsAppWidgetConfig): void; open(): void; close(): void; destroy(): void };
+type Api = {
+  init(c: WhatsAppWidgetConfig): void; open(): void; close(): void; destroy(): void;
+  toggle(): void; openWithDraft(d: { name?: string; subject?: string; message?: string; agentId?: string }): void; readonly isOpen: boolean;
+};
 const api = () => (window as unknown as { WhatsAppChatWidget: Api }).WhatsAppChatWidget;
 
 /** Load a fresh copy of the standalone script, as a browser would when the <script> tag runs. */
@@ -97,7 +100,7 @@ describe('data-* auto-initialisation', () => {
 
 describe('window.WhatsAppChatWidget', () => {
   it('exposes init, open, close and destroy', () => {
-    expect(Object.keys(api()).sort()).toEqual(['close', 'destroy', 'init', 'open']);
+    expect(Object.keys(api()).sort()).toEqual(['close', 'destroy', 'init', 'isOpen', 'open', 'openWithDraft', 'toggle']);
   });
 
   it('opens and closes with callbacks', () => {
@@ -161,6 +164,88 @@ describe('window.WhatsAppChatWidget', () => {
     type('textarea[name=message]', 'Hi');
     $('form').dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     expect(String(open.mock.calls[0][0])).toBe('whatsapp://send?phone=12025550123&text=Hi');
+  });
+});
+
+describe('toggle, isOpen and openWithDraft', () => {
+  it('toggles and reports isOpen, including visitor clicks', () => {
+    api().init({ phoneNumber: phone });
+    expect(api().isOpen).toBe(false);
+    api().toggle();
+    expect(api().isOpen).toBe(true);
+    api().toggle();
+    expect(api().isOpen).toBe(false);
+    $('.wcr-launcher').click();
+    expect(api().isOpen).toBe(true);
+  });
+
+  it('isOpen is false with no widget', () => {
+    api().destroy();
+    expect(api().isOpen).toBe(false);
+  });
+
+  it('fills the form, selects the agent and focuses the first empty field', () => {
+    api().init({ agents: team, shadowDom: false });
+    api().openWithDraft({ message: 'I want the Pro plan', subject: 'Pro plan', agentId: 'support' });
+    expect(api().isOpen).toBe(true);
+    expect($<HTMLTextAreaElement>('textarea[name=message]').value).toBe('I want the Pro plan');
+    expect($<HTMLInputElement>('input[name=subject]').value).toBe('Pro plan');
+    expect(document.activeElement).toBe($('input[name=name]'));
+    expect(widget().querySelectorAll<HTMLInputElement>('input[type=radio]')[1].checked).toBe(true);
+  });
+
+  it('focuses the message when the other fields are filled', () => {
+    api().init({ phoneNumber: phone, shadowDom: false });
+    api().openWithDraft({ name: 'Ada', subject: 'Hi' });
+    expect(document.activeElement).toBe($('textarea[name=message]'));
+  });
+
+  it('applies a draft requested before the widget is shown (showAfter)', () => {
+    vi.useFakeTimers();
+    api().init({ phoneNumber: phone, showAfter: 1000, shadowDom: false });
+    api().openWithDraft({ message: 'queued' });
+    expect(host()).toBeNull();
+    vi.advanceTimersByTime(1000);
+    expect($<HTMLTextAreaElement>('textarea[name=message]').value).toBe('queued');
+    expect(api().isOpen).toBe(true);
+  });
+});
+
+describe('lead webhook and onBeforeHandoff', () => {
+  it('fires the beacon with the payload and opens WhatsApp synchronously', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const beacon = vi.fn((_u: string, _b: Blob) => true);
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { sendBeacon: beacon }));
+    api().init({ agents: team, webhookUrl: 'https://hooks.example/l', includePageContext: true });
+    api().open();
+    submitForm();
+    expect(open).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(await beacon.mock.calls[0][1].text());
+    expect(body).toMatchObject({ name: 'Ada', message: 'Hello', selectedAgent: { id: 'sales' }, timestamp: expect.any(Number) });
+    expect(JSON.stringify(body)).not.toContain('+234');
+    vi.unstubAllGlobals();
+  });
+
+  it('never blocks when the webhook fails, waits (briefly) for onBeforeHandoff, and offers a link without click activation', async () => {
+    vi.useFakeTimers();
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('down'))));
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { sendBeacon: () => { throw new Error('x'); } }));
+    api().init({ phoneNumber: phone, webhookUrl: 'https://hooks.example/l', onBeforeHandoff: () => new Promise<void>(() => undefined) });
+    api().open();
+    submitForm();
+    expect(open).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(open).toHaveBeenCalledTimes(1);
+
+    api().destroy();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { userActivation: { isActive: false } }));
+    api().init({ phoneNumber: phone, shadowDom: false, onBeforeHandoff: async () => undefined });
+    api().open();
+    submitForm();
+    await vi.advanceTimersByTimeAsync(0);
+    expect($<HTMLAnchorElement>('a.wcr-link-button').getAttribute('href')).toContain('https://wa.me/12025550123');
+    vi.unstubAllGlobals();
   });
 });
 

@@ -94,6 +94,38 @@ export interface WhatsAppChatLabels {
   offlineMessage: string;
   /** Legend of the agent picker. */
   chooseAgent: string;
+  /** "Draft with AI" button (needs `ai.polishMessage`). */
+  polish: string;
+  polishing: string;
+  /** Restores the text from before the AI draft. */
+  undo: string;
+  /** Announced to screen readers after the AI replaced the draft. */
+  polished: string;
+  polishFailed: string;
+  /** Badge after AI routing. `{name}` is replaced with the agent's name. */
+  routedTo: string;
+  /** Submit button text while `ai.routeAndTriage` is running. */
+  thinking: string;
+  instantReplyTitle: string;
+  solved: string;
+  needHuman: string;
+  resolved: string;
+  /** Shown when the browser needs a fresh click before it will open WhatsApp. */
+  handoffReady: string;
+  openWhatsApp: string;
+  /** Live chat. */
+  conversation: string;
+  composer: string;
+  send: string;
+  sending: string;
+  sent: string;
+  delivered: string;
+  sendFailed: string;
+  retry: string;
+  continueOnWhatsApp: string;
+  endChat: string;
+  you: string;
+  agent: string;
 }
 
 
@@ -125,6 +157,8 @@ export interface WhatsAppWidgetConfig {
   fields?: { name?: boolean; subject?: boolean };
   messageTemplate?: (details: MessageDetails) => string;
   defaultOpen?: boolean;
+  /** Stable ID for this widget; keys the live chat in sessionStorage. */
+  widgetId?: string;
   labels?: Partial<WhatsAppChatLabels>;
   /** Delay the launcher by milliseconds, or until the visitor scrolls. */
   showAfter?: number | ShowAfter;
@@ -138,4 +172,64 @@ export interface WhatsAppWidgetConfig {
   onSubmit?: (details: MessageDetails, agent?: WhatsAppAgent) => void;
   /** Alias of `onSubmit`, matching the React prop name. */
   onSend?: (details: MessageDetails, agent?: WhatsAppAgent) => void;
+  /** POST every submission to this URL as JSON, without blocking the handoff (beacon, falling back to keepalive fetch). */
+  webhookUrl?: string;
+  /** Called with the submission before WhatsApp opens. Awaited for up to 1.5 seconds; errors are ignored. */
+  onBeforeHandoff?: (payload: FormattedSubmission) => void | Promise<void>;
+}
+
+/** The details of one submission, as sent to a transport, webhook or `onBeforeHandoff`. */
+export interface FormattedSubmission {
+  name: string;
+  subject: string;
+  message: string;
+  /** The agent the chat is routed to, if any. Phone numbers are not included. */
+  selectedAgent?: { id: string; name: string; role?: string };
+  /** Page title, URL (no query or hash) and referrer, when `includePageContext` is on. */
+  pageContext?: { title?: string; url?: string; referrer?: string };
+  /** UTM parameters from the page URL. Empty when `includePageContext` is off. */
+  utm: Partial<Record<UtmKey, string>>;
+  /** Milliseconds since the epoch. */
+  timestamp: number;
+  /** Live chat only: identifies the conversation so replies can be routed back to it. */
+  sessionId?: string;
+}
+
+/** A message arriving from the other side of a live chat. */
+export interface IncomingMessage {
+  id: string;
+  text: string;
+  sender: 'agent' | 'system';
+  /** Milliseconds since the epoch. */
+  timestamp: number;
+}
+
+/** How the widget delivers a conversation. `handoff` opens WhatsApp; `live` chats inside the widget. */
+export interface WhatsAppTransportAdapter {
+  mode: 'handoff' | 'live';
+  /** Deliver a message. Reject to mark it as failed (the visitor can retry). */
+  sendMessage: (payload: FormattedSubmission) => Promise<{ messageId?: string; status: 'sent' | 'delivered' }>;
+  /** Start receiving replies. Return a function that stops. `context.sessionId` identifies the conversation. */
+  subscribe?: (onIncomingMessage: (message: IncomingMessage) => void, context?: { sessionId: string }) => () => void;
+}
+
+/** Bring-your-own-AI hooks. The widget never calls an LLM itself and never sees an API key. */
+export interface WhatsAppAIConfig {
+  /** Rewrite the visitor's draft. Powers the "Draft with AI" button. */
+  polishMessage?: (draft: string, context: PageContext) => Promise<string>;
+  /** Runs on submit, before sending. Can pick an agent, answer instantly, or refine the message. Failures are ignored. */
+  routeAndTriage?: (payload: { name: string; subject: string; message: string }) => Promise<{
+    suggestedAgentId?: string;
+    instantReply?: string;
+    refinedMessage?: string;
+  }>;
+}
+
+/** Values for `openWithDraft`. */
+export interface WidgetDraft {
+  name?: string;
+  subject?: string;
+  message?: string;
+  /** Selects this agent when it exists in `agents`. */
+  agentId?: string;
 }

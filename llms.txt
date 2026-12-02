@@ -1,6 +1,6 @@
 # whatsapp-chat-widget-react
 
-> A floating WhatsApp contact widget for React 18/19. A launcher button opens a name/subject/message form, then opens a WhatsApp draft (wa.me) for the visitor to review and send. No backend, API key, jQuery, Bootstrap or runtime dependencies (about 7 kB gzipped including styles). ESM only, TypeScript types included, client component ("use client").
+> A floating WhatsApp contact widget for React 18/19. A launcher button opens a name/subject/message form, then opens a WhatsApp draft (wa.me) for the visitor to review and send. No backend, API key, jQuery, Bootstrap or runtime dependencies (about 11 kB gzipped with every feature and the styles). ESM only, TypeScript types included, client component ("use client").
 
 ## Install and use
 
@@ -36,6 +36,13 @@ export default function App() {
 - `iconOnly` is deprecated: use `variant="icon"`.
 
 Full machine-readable list with types, defaults and descriptions: props.schema.json (shipped in the package).
+
+## Live chat, AI and leads (all optional, React)
+- `transport`: `"handoff"` (default, opens wa.me) or an adapter `{ mode: "live", sendMessage(payload) => Promise<{ messageId?, status: "sent" | "delivered" }>, subscribe?(onIncoming, { sessionId }) => unsubscribe }`. In live mode the panel becomes a conversation (role="log", composer, delivery status, "Continue on WhatsApp app" handoff of the transcript, sessionStorage persistence keyed by `widgetId`).
+- `createWebhookTransport({ sendUrl, pollUrl?, pollIntervalMs?, headers? })`: ready-made adapter for n8n, Make, Zapier or a WhatsApp Cloud API proxy. POSTs a `FormattedSubmission` to `sendUrl`; polls `pollUrl?since=&session=` for `[{ id, text, sender?, timestamp? }]`. Create it once, outside the component.
+- `ai`: `{ polishMessage?(draft, pageContext) => Promise<string>, routeAndTriage?({ name, subject, message }) => Promise<{ suggestedAgentId?, instantReply?, refinedMessage? }> }`. Bring your own LLM call; the widget holds no keys. polishMessage adds a "Draft with AI" button with Undo. routeAndTriage can route to an agent (badge), show an instant reply ("That solved it" / "Still need a human"), or refine the message. Errors fail open. `onDeflection({ reply, resolved, submission })` reports the visitor's answer.
+- `webhookUrl` and `onBeforeHandoff(payload)`: send every submission (name, subject, message, selectedAgent, pageContext, utm, timestamp) with navigator.sendBeacon, falling back to fetch keepalive; failures never block WhatsApp. `onBeforeHandoff` is awaited up to 1.5 s.
+- `WhatsAppWidgetProvider` and `useWhatsAppWidget()` return `{ isOpen, open, close, toggle, openWithDraft({ name?, subject?, message?, agentId? }) }`. The widget works without the provider. The same methods exist on `window.WhatsAppChatWidget` in the script-tag build, which also supports `webhookUrl` and `onBeforeHandoff` (but not `transport` or `ai`).
 
 ## Without React (script tag)
 For plain HTML, WordPress, Webflow, Shopify: `<script src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js" data-phone="+2348012345678" data-title="Chat with us" defer></script>` starts the widget with no JavaScript. Options are kebab-case `data-*` attributes (`data-show-after="3000"`); objects and arrays are JSON (`data-agents='[...]'`, `data-business-hours='{...}'`); `data-config='{...}'` takes the whole config.

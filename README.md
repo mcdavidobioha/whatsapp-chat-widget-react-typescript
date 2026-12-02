@@ -13,6 +13,8 @@ A floating contact form for React 18 and 19. It collects a name, subject, and me
 
 ![Agent picker with business hours in light, dark and right-to-left layouts](docs/widget-preview.png)
 
+See [FEATURES.md](./FEATURES.md) for the full feature list.
+
 ## Why this widget
 
 | | Typical floating WhatsApp button | This widget |
@@ -23,7 +25,7 @@ A floating contact form for React 18 and 19. It collects a name, subject, and me
 | Where it came from | Nothing | Optional page title, URL and UTM source appended to the message |
 | Accessibility | Often an unlabelled icon | Labelled form, keyboard and focus handling, axe-tested |
 | Languages | LTR only | RTL support and every string overridable |
-| Dependencies | Varies | None. About 7 kB gzipped including styles |
+| Dependencies | Varies | None. About 11 kB gzipped with every feature and the styles; live chat, AI and webhook helpers are optional |
 
 ## Install
 
@@ -175,6 +177,130 @@ Set these on the widget or any ancestor, or use the props above:
 
 Layout uses CSS logical properties, so margins, padding and the `bottom-end` / `bottom-start` positions flip automatically in right-to-left pages.
 
+## Live chat, AI helpers and lead capture
+
+Everything here is optional and off by default. With none of these props set, the widget behaves exactly as in 0.7.
+
+| Prop | What it does |
+| --- | --- |
+| `transport` | `"handoff"` (default) opens WhatsApp with the draft. Pass an adapter with `mode: "live"` to chat inside the widget instead. |
+| `ai` | `{ polishMessage?, routeAndTriage? }`: your own functions. The widget never calls an LLM or holds an API key. |
+| `webhookUrl` | POSTs every submission as JSON without blocking the handoff (`sendBeacon`, falling back to `fetch` with `keepalive`). Failures are ignored. |
+| `onBeforeHandoff` | Called with the submission before WhatsApp opens. An async callback is awaited for up to 1.5 seconds; its errors are ignored. |
+| `onDeflection` | Called when a visitor answers an AI instant reply (`resolved: true` for "That solved it"). |
+| `widgetId` | Keys the live conversation in `sessionStorage` so a reload keeps it. Default `"default"`. |
+
+### Live chat
+
+```tsx
+import { WhatsAppChat, createWebhookTransport } from 'whatsapp-chat-widget-react';
+
+// Create the transport once, outside your component.
+const transport = createWebhookTransport({
+  sendUrl: 'https://n8n.example.com/webhook/chat-send',
+  pollUrl: 'https://n8n.example.com/webhook/chat-replies', // optional
+  pollIntervalMs: 3000,                                    // optional
+  headers: { Authorization: 'Bearer <token>' },            // optional
+});
+
+<WhatsAppChat phoneNumber="+2348012345678" transport={transport} widgetId="support" />
+```
+
+After the pre-chat form, the panel becomes a conversation: a `role="log"` thread (`aria-live="polite"`), a composer (`Enter` sends, `Shift+Enter` adds a line), delivery status on each message (Sending, Sent, Delivered, Not sent with Retry), and "Continue on WhatsApp app", which hands the transcript to `wa.me` at any time. The conversation is kept in `sessionStorage` until the visitor chooses "End chat". `phoneNumber` is optional in live mode; without it there is no handoff button.
+
+**Your endpoint's contract** (`createWebhookTransport`):
+- `sendUrl` receives a `POST` with a JSON `FormattedSubmission`: `name`, `subject`, `message`, `selectedAgent`, `pageContext`, `utm`, `timestamp` and `sessionId`. Reply `200`. A body of `{ "messageId": "..." }` is optional. Any non-2xx marks the message "Not sent" so the visitor can retry.
+- `pollUrl` receives `GET ?since=<ms>&session=<sessionId>` and returns a JSON array, or `{ "messages": [...] }`, of `{ id, text, sender?: "agent" | "system", timestamp? }`. Duplicates are ignored by `id`. Polling pauses while the tab is hidden.
+
+To write your own transport, implement `WhatsAppTransportAdapter`: `mode`, `sendMessage(payload)` and an optional `subscribe(onIncoming, { sessionId })` that returns an unsubscribe function. A websocket or Pusher channel fits the same shape.
+
+#### Recipe: n8n or Make with the WhatsApp Cloud API
+
+1. Add a Webhook node at `/chat-send`. Forward `message` to your number with the Cloud API "send message" call, and include `sessionId` in the message so replies can be matched.
+2. When WhatsApp calls your Cloud API webhook with the reply, store `{ id, text, timestamp, session }` (n8n data table, Redis, a Google Sheet).
+3. Add a second Webhook node at `/chat-replies` that returns the stored messages where `session` equals the query `session` and `timestamp` is greater than `since`.
+4. Put both URLs in `createWebhookTransport`. Zapier works the same way using Catch Hook and a Storage step.
+
+### Bring your own AI
+
+```tsx
+// Vercel AI SDK, behind your own API route so no key reaches the browser
+<WhatsAppChat
+  phoneNumber="+2348012345678"
+  ai={{
+    polishMessage: async (draft, page) => {
+      const res = await fetch('/api/polish', { method: 'POST', body: JSON.stringify({ draft, page: page.url }) });
+      return (await res.json()).text;
+    },
+    routeAndTriage: async ({ subject, message }) => {
+      const res = await fetch('/api/triage', { method: 'POST', body: JSON.stringify({ subject, message }) });
+      return res.json(); // { suggestedAgentId?, instantReply?, refinedMessage? }
+    },
+  }}
+  agents={[
+    { id: 'sales', name: 'Sales', phoneNumber: '+2348011111111' },
+    { id: 'support', name: 'Support', phoneNumber: '+2348022222222' },
+  ]}
+/>
+```
+
+```ts
+// app/api/polish/route.ts (Next.js, Vercel AI SDK)
+import { generateText } from 'ai';
+import { openai } from '@ai-sdk/openai';
+
+export async function POST(req: Request) {
+  const { draft } = await req.json();
+  const { text } = await generateText({
+    model: openai('gpt-4.1-mini'),
+    system: 'Rewrite the visitor message to be clear and polite. Keep their meaning and language. Reply with the message only.',
+    prompt: draft,
+  });
+  return Response.json({ text });
+}
+```
+
+- **`polishMessage(draft, pageContext)`** adds a "Draft with AI" button under the message field. It shows a loading state, replaces the draft, and offers Undo to restore the visitor's own words. If your function throws, the text is left alone and a short notice appears.
+- **`routeAndTriage({ name, subject, message })`** runs on submit, before sending. A `suggestedAgentId` that matches an entry in `agents` routes the message to that agent and shows a "Routed to Support" badge. An `instantReply` is shown in the widget with "That solved it" (ends it, nothing is sent) and "Still need a human on WhatsApp" (continues to WhatsApp or live chat). `refinedMessage` replaces the message that is sent. If your function throws, the visitor is sent through unchanged.
+- Keep a short timeout on your own endpoint. The widget waits for `routeAndTriage` while showing "Checking…".
+
+### Lead webhooks (Slack, HubSpot, anything)
+
+```tsx
+<WhatsAppChat
+  phoneNumber="+2348012345678"
+  includePageContext
+  webhookUrl="https://hooks.slack.com/triggers/..."   // or a HubSpot, Zapier, Make or n8n webhook
+  onBeforeHandoff={async (lead) => { await analytics.track('whatsapp_lead', lead); }}
+/>
+```
+
+The payload is a `FormattedSubmission`: `name`, `subject`, `message`, `selectedAgent` (id, name, role; never phone numbers), `pageContext` (title, URL without query or hash, referrer), `utm` and `timestamp`. It is sent with `navigator.sendBeacon`, so the browser finishes the request even as the visitor moves to WhatsApp. Slack's own incoming webhooks expect `{ "text": ... }`, so point `webhookUrl` at a Slack Workflow webhook trigger, or at a Make/n8n scenario that formats the message. For HubSpot, use a workflow webhook trigger or a small serverless function that calls the Forms API with your portal ID.
+
+`webhookUrl` needs CORS to allow a `POST` with `Content-Type: application/json`; Zapier, Make and n8n webhooks already do. When `onBeforeHandoff` is async and the browser's click activation has run out, the widget shows an "Open WhatsApp" button instead of a popup the browser would block. With no async callbacks, WhatsApp opens synchronously on submit.
+
+### Control the widget from your own code
+
+```tsx
+import { WhatsAppChat, WhatsAppWidgetProvider, useWhatsAppWidget } from 'whatsapp-chat-widget-react';
+
+function PricingCard() {
+  const widget = useWhatsAppWidget();
+  return <button onClick={() => widget.openWithDraft({ subject: 'Pro plan', message: 'I would like to know more about Pro.', agentId: 'sales' })}>
+    Ask about Pro
+  </button>;
+}
+
+<WhatsAppWidgetProvider>
+  <WhatsAppChat agents={agents} />
+  <PricingCard />
+</WhatsAppWidgetProvider>
+```
+
+`useWhatsAppWidget()` returns `{ isOpen, open, close, toggle, openWithDraft }`. `openWithDraft` opens the form, fills the fields you pass, selects the agent, and focuses the first field that is still empty. Calls made before the widget is on screen (for example while `showAfter` is waiting) run as soon as it appears. `<WhatsAppChat />` still works on its own; the provider is only needed when you use the hook, and it adds under 0.5 kB.
+
+Without React, the same methods are on the global: `WhatsAppChatWidget.open()`, `.close()`, `.toggle()`, `.openWithDraft({ ... })` and the `.isOpen` property.
+
 ## Use without React (CDN / HTML / WordPress)
 
 Not on React? `dist/standalone.global.js` is the same widget as one dependency-free script: same markup, same styles, same keyboard and screen reader behavior. It works on plain HTML, WordPress, Webflow, Shopify, Squarespace and anything else that lets you add a `<script>` tag.
@@ -239,7 +365,7 @@ For another version, compute it with `curl -sL <url> | openssl dgst -sha384 -bin
 
 **Style isolation.** By default the widget renders inside a Shadow DOM, so your site's CSS cannot restyle it and its CSS cannot leak out. Set `shadowDom: false` (or `data-shadow-dom="false"`) to render in the page instead, for example to style it with your own CSS; the stylesheet is then injected once, however many times `init` runs. `--wa-primary`, `--wa-bg`, `--wa-text`, `--wa-radius` and `--wa-z-index` set on `:root` pass through the Shadow DOM boundary.
 
-**Size.** About 7.7 kB gzipped, with the stylesheet inlined. The React package is unchanged and stays tree-shakeable.
+**Size.** About 9.3 kB gzipped, with the stylesheet inlined. The standalone build supports the lead webhook, `onBeforeHandoff` and the `toggle`, `openWithDraft` and `isOpen` methods. Live chat (`transport`) and the AI helpers (`ai`) are React-only for now.
 
 ## Accessibility
 

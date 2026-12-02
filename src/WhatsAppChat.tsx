@@ -1,14 +1,19 @@
 'use client';
 
 import {
-  useEffect, useId, useInsertionEffect, useRef, useState,
+  useContext, useEffect, useId, useInsertionEffect, useRef, useState,
   type CSSProperties, type FormEvent, type ReactNode,
 } from 'react';
+import { WidgetBridgeContext } from './context.js';
+import { LiveChat } from './LiveChat.js';
 import { useClock, usePathname, useRevealed, matchesPath, type ShowAfter } from './hooks.js';
 import { WHATSAPP_ICON_PATH } from './core/icon.js';
 import { widgetCss } from './core/styles.js';
+import { buildSubmission, openWhatsApp, runBeforeHandoff, sendLead } from './core/lead.js';
+import { formatTranscript, loadSession, randomId, saveSession, type LiveSession, type ThreadMessage } from './core/session.js';
 import type {
-  BusinessHoursConfig, MessageDetails, PageContextOptions, WhatsAppAgent, WhatsAppChatLabels,
+  BusinessHoursConfig, FormattedSubmission, MessageDetails, PageContext, PageContextOptions, WhatsAppAIConfig,
+  WhatsAppAgent, WhatsAppChatLabels, WhatsAppTransportAdapter, WidgetDraft,
 } from './core/types.js';
 import { buildPageContext, createWhatsAppUrl, defaultLabels, isOpenNow, normalizePhoneNumber } from './core/utils.js';
 
@@ -93,7 +98,7 @@ export interface WhatsAppChatProps {
   defaultOpen?: boolean;
   /** Called whenever the visitor opens or closes the form. */
   onOpenChange?: (open: boolean) => void;
-  /** Override built-in text, for translations. Keys: name, subject, message, close, fillAll, invalidNumber, online, offline, offlineMessage, chooseAgent. */
+  /** Override built-in text, for translations. See `WhatsAppChatLabels` for every key. */
   labels?: Partial<WhatsAppChatLabels>;
   /** Delay the launcher by milliseconds, or `{ ms, scrollPercent }` to also wait for scrolling. @default 0 */
   showAfter?: number | ShowAfter;
@@ -107,9 +112,35 @@ export interface WhatsAppChatProps {
   onClose?: () => void;
   /** Called with the form details (and the chosen agent's id) when the visitor opens WhatsApp. */
   onSend?: (details: MessageDetails, agent?: WhatsAppAgent) => void;
+  /**
+   * How a conversation is delivered. `"handoff"` (default) opens WhatsApp with the draft; no backend needed.
+   * Pass an adapter with `mode: "live"` (see `createWebhookTransport`) to chat inside the widget instead.
+   * Create the adapter once, outside your component. @default "handoff"
+   */
+  transport?: 'handoff' | WhatsAppTransportAdapter;
+  /**
+   * Bring-your-own-AI hooks: `polishMessage` adds a "Draft with AI" button, and `routeAndTriage` can route to an agent,
+   * answer instantly, or refine the message before it is sent. The widget never calls an LLM or holds a key.
+   */
+  ai?: WhatsAppAIConfig;
+  /** POST every submission to this URL as JSON, without blocking the handoff (beacon, falling back to keepalive fetch). Failures are ignored. @example "https://hooks.example.com/leads" */
+  webhookUrl?: string;
+  /** Called with the submission before WhatsApp opens. An async callback is awaited for up to 1.5 seconds; errors are ignored. */
+  onBeforeHandoff?: (payload: FormattedSubmission) => void | Promise<void>;
+  /** Called when the visitor answers an AI instant reply: `resolved` is true for "That solved it". */
+  onDeflection?: (event: { reply: string; resolved: boolean; submission: FormattedSubmission }) => void;
+  /** Stable ID for this widget. Keys the live chat in `sessionStorage` so a reload keeps the conversation. @default "default" */
+  widgetId?: string;
   /** Inject the widget CSS automatically. Set to false to import `whatsapp-chat-widget-react/styles.css` yourself. @default true */
   injectStyles?: boolean;
 }
+
+type View =
+  | { kind: 'form' }
+  | { kind: 'instant'; reply: string; details: MessageDetails; agent?: WhatsAppAgent }
+  | { kind: 'ready'; url: string }
+  | { kind: 'resolved' }
+  | { kind: 'live' };
 
 function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
@@ -167,6 +198,12 @@ export function WhatsAppChat({
   onOpen,
   onClose,
   onSend,
+  transport = 'handoff',
+  ai,
+  webhookUrl,
+  onBeforeHandoff,
+  onDeflection,
+  widgetId = 'default',
   injectStyles: shouldInjectStyles = true,
 }: WhatsAppChatProps) {
   const controlled = isOpen !== undefined;
@@ -175,9 +212,21 @@ export function WhatsAppChat({
   const [formError, setFormError] = useState('');
   const [chosenId, setChosenId] = useState<string>();
   const [seen, setSeen] = useState(defaultOpen);
+  const [view, setView] = useState<View>({ kind: 'form' });
+  const [busy, setBusy] = useState(false);
+  const [routedId, setRoutedId] = useState<string>();
+  const [polish, setPolish] = useState<{ busy: boolean; original?: string; error?: boolean }>({ busy: false });
+  const [session, setSession] = useState<LiveSession | null>(null);
+  const [draft, setDraft] = useState<WidgetDraft>();
   const launcher = useRef<HTMLButtonElement>(null);
-  const firstInput = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const bridge = useContext(WidgetBridgeContext);
   const id = useId();
+  const live = typeof transport === 'object' && transport.mode === 'live';
+  const transportRef = useRef(transport);
+  transportRef.current = transport;
   const showName = fields?.name !== false;
   const showSubject = fields?.subject !== false;
   const shape = variant ?? (iconOnly ? 'icon' : 'pill');
@@ -197,6 +246,7 @@ export function WhatsAppChat({
   const selected = agentList.find((agent) => agent.id === chosenId) ?? firstOpenAgent ?? agentList[0];
   const targetNumber = selected?.phoneNumber ?? phoneNumber ?? '';
   const validNumber = normalizePhoneNumber(targetNumber) !== null;
+  const needsNumber = !live;
   const selectedOnline = statusOf(hoursFor(selected));
   const closed = selectedOnline === false;
   const offlineHours = hoursFor(selected);
@@ -206,12 +256,54 @@ export function WhatsAppChat({
     if (shouldInjectStyles) injectStyles();
   }, [shouldInjectStyles]);
 
+  // Restore a live conversation after a reload.
   useEffect(() => {
-    if (open) {
-      setSeen(true);
-      firstInput.current?.focus();
+    if (!live) return;
+    const saved = loadSession(widgetId);
+    if (saved) {
+      setSession(saved);
+      setView({ kind: 'live' });
     }
-  }, [open]);
+  }, [live, widgetId]);
+
+  useEffect(() => {
+    if (live && session) saveSession(widgetId, session);
+  }, [live, session, widgetId]);
+
+  // Receive replies for as long as a conversation is active.
+  const sessionId = session?.id;
+  useEffect(() => {
+    const adapter = transportRef.current;
+    if (!sessionId || typeof adapter !== 'object' || !adapter.subscribe) return undefined;
+    return adapter.subscribe((incoming) => {
+      setSession((current) => (current && !current.thread.some((m) => m.id === incoming.id)
+        ? { ...current, thread: [...current.thread, { id: incoming.id, text: incoming.text, sender: incoming.sender, timestamp: incoming.timestamp }] }
+        : current));
+    }, { sessionId });
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (open && view.kind === 'form') {
+      setSeen(true);
+      (nameRef.current ?? subjectRef.current ?? messageRef.current)?.focus();
+    }
+    if (open) setSeen(true);
+  }, [open, view.kind]);
+
+  // Apply a draft once the form is on screen: fill the fields, then focus the first empty one.
+  useEffect(() => {
+    if (!draft || !open || view.kind !== 'form' || !revealed) return;
+    const fieldsInOrder = [
+      [nameRef.current, draft.name],
+      [subjectRef.current, draft.subject],
+      [messageRef.current, draft.message],
+    ] as const;
+    if (!fieldsInOrder.some(([node]) => node) ) return;
+    for (const [node, value] of fieldsInOrder) if (node && value !== undefined) node.value = value;
+    if (draft.agentId && agentList.some((agent) => agent.id === draft.agentId)) setChosenId(draft.agentId);
+    (fieldsInOrder.map(([node]) => node).find((node) => node && !node.value) ?? messageRef.current)?.focus();
+    setDraft(undefined);
+  }, [draft, open, view.kind, revealed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function setOpen(next: boolean) {
     if (!controlled) setInnerOpen(next);
@@ -225,7 +317,121 @@ export function WhatsAppChat({
     launcher.current?.focus();
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  // The provider (if any) can open, close and pre-fill the widget from outside.
+  const handleRef = useRef<{ open(): void; close(): void; openWithDraft(d: WidgetDraft): void }>(undefined);
+  handleRef.current = {
+    open: () => { if (!open) setOpen(true); },
+    close: () => { if (open) setOpen(false); },
+    openWithDraft: (next) => {
+      if (view.kind !== 'live') setView({ kind: 'form' });
+      setDraft(next);
+      if (!open) setOpen(true);
+    },
+  };
+  useEffect(() => {
+    if (!bridge) return undefined;
+    const unregister = bridge.register({
+      open: () => handleRef.current?.open(),
+      close: () => handleRef.current?.close(),
+      openWithDraft: (next) => handleRef.current?.openWithDraft(next),
+    });
+    return () => { unregister(); bridge.report(false); };
+  }, [bridge]);
+  useEffect(() => { bridge?.report(open); }, [bridge, open]);
+
+  function pageContextForAI(): PageContext {
+    return buildPageContext(includePageContext || true) ?? { utm: {}, text: '' };
+  }
+
+  async function polishDraft() {
+    const field = messageRef.current;
+    if (!field || !ai?.polishMessage || polish.busy || !field.value.trim()) return;
+    const original = field.value;
+    setPolish({ busy: true });
+    try {
+      const result = await ai.polishMessage(original, pageContextForAI());
+      if (typeof result === 'string' && result.trim()) {
+        field.value = result.trim().slice(0, 1000);
+        setPolish({ busy: false, original });
+      } else setPolish({ busy: false });
+    } catch (error) {
+      setPolish({ busy: false, error: true });
+    }
+  }
+
+  function undoPolish() {
+    if (messageRef.current && polish.original !== undefined) messageRef.current.value = polish.original;
+    setPolish({ busy: false });
+    messageRef.current?.focus();
+  }
+
+  /** Everything that happens once the visitor has committed to sending: webhook, callback, then WhatsApp or live chat. */
+  async function deliver(details: MessageDetails, agent?: WhatsAppAgent) {
+    const submission = buildSubmission(details, agent);
+    if (agent) onSend?.(details, agent);
+    else onSend?.(details);
+    if (webhookUrl) sendLead(webhookUrl, submission);
+    if (onBeforeHandoff) await runBeforeHandoff(onBeforeHandoff, submission);
+
+    if (live) {
+      const started: LiveSession = { id: randomId(), name: details.name, subject: details.subject, agentId: agent?.id, thread: [] };
+      setSession(started);
+      setView({ kind: 'live' });
+      post(started.id, details.message, submission);
+      return;
+    }
+    const url = createWhatsAppUrl(agent?.phoneNumber ?? phoneNumber ?? '', details, messageTemplate);
+    if (!openWhatsApp(url)) setView({ kind: 'ready', url });
+  }
+
+  /** Add a visitor message to the thread and send it through the transport. */
+  function post(sessionKey: string, message: string, base: FormattedSubmission, existing?: ThreadMessage) {
+    const adapter = transportRef.current;
+    if (typeof adapter !== 'object') return;
+    const local: ThreadMessage = existing
+      ? { ...existing, status: 'sending' }
+      : { id: randomId(), text: message, sender: 'visitor', timestamp: Date.now(), status: 'sending' };
+    setSession((current) => {
+      const base_ = current ?? { id: sessionKey, name: base.name, subject: base.subject, thread: [] };
+      const thread = existing ? base_.thread.map((m) => (m.id === local.id ? local : m)) : [...base_.thread, local];
+      return { ...base_, thread };
+    });
+    const update = (status: ThreadMessage['status']) =>
+      setSession((current) => (current ? { ...current, thread: current.thread.map((m) => (m.id === local.id ? { ...m, status } : m)) } : current));
+    adapter.sendMessage({ ...base, message, sessionId: sessionKey, timestamp: Date.now() })
+      .then((result) => update(result.status))
+      .catch(() => update('failed'));
+  }
+
+  function sendInThread(message: string) {
+    if (!session) return;
+    const agent = agentList.find((a) => a.id === session.agentId);
+    post(session.id, message, buildSubmission({ name: session.name, subject: session.subject, message }, agent));
+  }
+
+  function retry(message: ThreadMessage) {
+    if (!session) return;
+    const agent = agentList.find((a) => a.id === session.agentId);
+    post(session.id, message.text, buildSubmission({ name: session.name, subject: session.subject, message: message.text }, agent), message);
+  }
+
+  function handoffTranscript() {
+    if (!session) return;
+    const agent = agentList.find((a) => a.id === session.agentId) ?? selected;
+    const number = agent?.phoneNumber ?? phoneNumber ?? '';
+    const body = formatTranscript(session.thread, { visitor: text.you, agent: text.agent });
+    const url = createWhatsAppUrl(number, { name: session.name, subject: session.subject, message: body || session.subject }, messageTemplate);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  function endChat() {
+    saveSession(widgetId, null);
+    setSession(null);
+    setView({ kind: 'form' });
+    setRoutedId(undefined);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const details: MessageDetails = {
@@ -238,15 +444,49 @@ export function WhatsAppChat({
       setFormError(text.fillAll);
       return;
     }
-    if (!validNumber || sendBlocked) return;
+    if ((needsNumber && !validNumber) || sendBlocked || busy) return;
 
     const page = buildPageContext(includePageContext);
     if (page) details.page = page;
 
     setFormError('');
-    if (selected) onSend?.(details, selected);
-    else onSend?.(details);
-    window.open(createWhatsAppUrl(targetNumber, details, messageTemplate), '_blank', 'noopener,noreferrer');
+    let agent = selected;
+    let outgoing = details;
+
+    if (ai?.routeAndTriage) {
+      setBusy(true);
+      try {
+        const result = await ai.routeAndTriage({ name: details.name, subject: details.subject, message: details.message });
+        const routed = result.suggestedAgentId ? agentList.find((a) => a.id === result.suggestedAgentId) : undefined;
+        if (routed) {
+          agent = routed;
+          setChosenId(routed.id);
+          setRoutedId(routed.id);
+        }
+        if (result.refinedMessage?.trim()) outgoing = { ...details, message: result.refinedMessage.trim() };
+        if (result.instantReply?.trim()) {
+          setView({ kind: 'instant', reply: result.instantReply.trim(), details: outgoing, agent });
+          return;
+        }
+      } catch (error) {
+        // Triage is an extra. If it fails, the visitor still gets through.
+      } finally {
+        setBusy(false);
+      }
+    }
+    await deliver(outgoing, agent);
+  }
+
+  async function answerInstant(resolved: boolean) {
+    if (view.kind !== 'instant') return;
+    const { reply, details, agent } = view;
+    onDeflection?.({ reply, resolved, submission: buildSubmission(details, agent) });
+    if (resolved) {
+      setView({ kind: 'resolved' });
+      return;
+    }
+    setView({ kind: 'form' });
+    await deliver(details, agent);
   }
 
   const rootStyle = {
@@ -301,28 +541,75 @@ export function WhatsAppChat({
           <button type="button" className="wcr-close" aria-label={text.close} onClick={close}>×</button>
         </div>
         <div className="wcr-body">
+        {view.kind === 'live' && session && (
+          <LiveChat session={session} labels={text} canHandoff={normalizePhoneNumber(agentList.find((a) => a.id === session.agentId)?.phoneNumber ?? phoneNumber ?? '') !== null}
+            onSend={sendInThread} onRetry={retry} onHandoff={handoffTranscript} onEnd={endChat} />
+        )}
+        {view.kind === 'instant' && (
+          <div className="wcr-instant" role="status">
+            {routedId && <p className="wcr-routed">{text.routedTo.replace('{name}', agentList.find((a) => a.id === routedId)?.name ?? '')}</p>}
+            <h3>{text.instantReplyTitle}</h3>
+            <p className="wcr-instant-reply">{view.reply}</p>
+            <div className="wcr-actions">
+              <button type="button" className="wcr-primary" onClick={() => answerInstant(true)}>{text.solved}</button>
+              <button type="button" className="wcr-secondary" onClick={() => answerInstant(false)}>{text.needHuman}</button>
+            </div>
+          </div>
+        )}
+        {view.kind === 'ready' && (
+          <div className="wcr-instant" role="status">
+            <p className="wcr-instant-reply">{text.handoffReady}</p>
+            <a className="wcr-primary wcr-link-button" href={view.url} target="_blank" rel="noopener noreferrer"
+              onClick={() => setView({ kind: 'form' })}>{text.openWhatsApp}</a>
+          </div>
+        )}
+        {view.kind === 'resolved' && (
+          <div className="wcr-instant" role="status">
+            <p className="wcr-instant-reply">{text.resolved}</p>
+            <button type="button" className="wcr-secondary" onClick={() => { setView({ kind: 'form' }); close(); }}>{text.close}</button>
+          </div>
+        )}
+        <div hidden={view.kind !== 'form'}>
         <p className="wcr-hint" id={`${id}-hint`}>{hint}</p>
         {closed && <p className="wcr-offline" role="status">{offlineHours?.offlineMessage ?? text.offlineMessage}</p>}
-        <form className="wcr-form" aria-describedby={`${id}-hint`} onSubmit={submit}>
+        <form className="wcr-form" aria-describedby={`${id}-hint`} aria-busy={busy || undefined} onSubmit={submit}>
           {picker}
+          {routedId && view.kind === 'form' && (
+            <p className="wcr-routed" role="status">{text.routedTo.replace('{name}', agentList.find((a) => a.id === routedId)?.name ?? '')}</p>
+          )}
           {showName && (
             <label htmlFor={`${id}-name`}>{text.name}
-              <input id={`${id}-name`} name="name" autoComplete="name" ref={firstInput} maxLength={120} required />
+              <input id={`${id}-name`} name="name" autoComplete="name" ref={nameRef} maxLength={120} required />
             </label>
           )}
           {showSubject && (
             <label htmlFor={`${id}-subject`}>{text.subject}
-              <input id={`${id}-subject`} name="subject" maxLength={180} required ref={showName ? undefined : firstInput} />
+              <input id={`${id}-subject`} name="subject" maxLength={180} required ref={subjectRef} />
             </label>
           )}
           <label htmlFor={`${id}-message`}>{text.message}
             <textarea id={`${id}-message`} name="message" rows={3} maxLength={1000} required
-              defaultValue={defaultMessage} ref={showName || showSubject ? undefined : firstInput} />
+              defaultValue={defaultMessage} ref={messageRef} />
           </label>
-          {!validNumber && <p className="wcr-error" role="status">{text.invalidNumber}</p>}
+          {ai?.polishMessage && (
+            <div className="wcr-toolbar">
+              <button type="button" className="wcr-tool" onClick={polishDraft} disabled={polish.busy} aria-busy={polish.busy || undefined}>
+                {polish.busy ? text.polishing : text.polish}
+              </button>
+              {polish.original !== undefined && !polish.busy && (
+                <button type="button" className="wcr-tool" onClick={undoPolish}>{text.undo}</button>
+              )}
+              <span className="wcr-sr-only" role="status">{polish.original !== undefined && !polish.busy ? text.polished : ''}</span>
+              {polish.error && <span className="wcr-error" role="alert">{text.polishFailed}</span>}
+            </div>
+          )}
+          {needsNumber && !validNumber && <p className="wcr-error" role="status">{text.invalidNumber}</p>}
           {formError && <p className="wcr-error" role="alert">{formError}</p>}
-          <button className="wcr-primary" type="submit" disabled={!validNumber || sendBlocked}>{submitLabel}</button>
+          <button className="wcr-primary" type="submit" disabled={(needsNumber && !validNumber) || sendBlocked || busy}>
+            {busy ? text.thinking : submitLabel}
+          </button>
         </form>
+        </div>
         </div>
       </section>
       {greeting && !open && <p className="wcr-greeting">{greeting}</p>}

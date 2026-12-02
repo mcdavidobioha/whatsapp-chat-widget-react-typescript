@@ -7,7 +7,8 @@
  */
 import { WHATSAPP_ICON_PATH } from './core/icon.js';
 import { widgetCss } from './core/styles.js';
-import type { ShowAfter, WhatsAppAgent, WhatsAppChatLabels, WhatsAppWidgetConfig } from './core/types.js';
+import { buildSubmission, openWhatsApp, runBeforeHandoff, sendLead } from './core/lead.js';
+import type { ShowAfter, WhatsAppAgent, WhatsAppChatLabels, WhatsAppWidgetConfig, WidgetDraft } from './core/types.js';
 import {
   buildPageContext, createWhatsAppUrl, defaultLabels, isOpenNow, normalizePhoneNumber,
 } from './core/utils.js';
@@ -21,6 +22,12 @@ export interface WhatsAppChatWidgetApi {
   open(): void;
   /** Close the form. */
   close(): void;
+  /** Open the form if it is closed, close it if it is open. */
+  toggle(): void;
+  /** Open the form, fill in the fields, and focus the first one that is still empty. */
+  openWithDraft(draft: WidgetDraft): void;
+  /** Whether the form is currently open. */
+  readonly isOpen: boolean;
   /** Remove the widget, its styles and its listeners. */
   destroy(): void;
 }
@@ -68,7 +75,7 @@ function initials(name: string) {
 }
 
 let counter = 0;
-let current: { open(): void; close(): void; destroy(): void } | undefined;
+let current: { open(): void; close(): void; toggle(): void; openWithDraft(draft: WidgetDraft): void; isOpen(): boolean; destroy(): void } | undefined;
 
 function createWidget(config: WhatsAppWidgetConfig) {
   const id = `wcr-${++counter}`;
@@ -112,7 +119,8 @@ function createWidget(config: WhatsAppWidgetConfig) {
   const hint = h('p', { class: 'wcr-hint', id: `${id}-hint` },
     config.hint || 'Prepare a draft here, then review and send it in WhatsApp.');
   const form = h('form', { class: 'wcr-form', 'aria-describedby': `${id}-hint` });
-  const body = h('div', { class: 'wcr-body' }, hint, form);
+  const formView = h('div', {}, hint, form);
+  const body = h('div', { class: 'wcr-body' }, formView);
   const panel = h('section', { class: 'wcr-panel', id: `${id}-panel`, 'aria-labelledby': `${id}-title`, hidden: true },
     h('div', { class: 'wcr-header' }, headerText, closeButton), body);
 
@@ -148,6 +156,8 @@ function createWidget(config: WhatsAppWidgetConfig) {
     }
   }
 
+  let readyLink: HTMLElement | null = null;
+  let pendingDraft: WidgetDraft | undefined;
   let errorNote: HTMLElement | null = null;
   let invalidNote: HTMLElement | null = null;
   let offlineNote: HTMLElement | null = null;
@@ -254,10 +264,38 @@ function createWidget(config: WhatsAppWidgetConfig) {
     const page = buildPageContext(config.includePageContext);
     const full = page ? { ...details, page } : details;
     setError('');
-    if (config.onSubmit) config.onSubmit(full, selected);
-    if (config.onSend) config.onSend(full, selected);
-    window.open(createWhatsAppUrl(number, full, config.messageTemplate, config.deepLink), '_blank', 'noopener,noreferrer');
+    deliver(full, selected, number);
   });
+
+  /** Webhook, callbacks, then WhatsApp. With no async callback this runs synchronously, so popup blockers stay quiet. */
+  async function deliver(full: Parameters<typeof buildSubmission>[0], agent: WhatsAppAgent | undefined, number: string) {
+    const submission = buildSubmission(full, agent);
+    if (config.onSubmit) config.onSubmit(full, agent);
+    if (config.onSend) config.onSend(full, agent);
+    if (config.webhookUrl) sendLead(config.webhookUrl, submission);
+    if (config.onBeforeHandoff) await runBeforeHandoff(config.onBeforeHandoff, submission);
+    const url = createWhatsAppUrl(number, full, config.messageTemplate, config.deepLink);
+    if (!openWhatsApp(url)) {
+      // The browser wants a fresh click after a slow async step: offer a link instead of a blocked popup.
+      rm(readyLink);
+      readyLink = h('a', { class: 'wcr-primary wcr-link-button', href: url, target: '_blank', rel: 'noopener noreferrer' }, text.openWhatsApp);
+      readyLink.addEventListener('click', () => rm(readyLink));
+      form.append(readyLink);
+    }
+  }
+
+  /** Fill the form from a draft, then focus the first field that is still empty. */
+  function applyDraft(draft: WidgetDraft) {
+    const entries: [HTMLInputElement | HTMLTextAreaElement | null, string | undefined][] = [
+      [nameField ? (nameField.input as HTMLInputElement) : null, draft.name],
+      [subjectField ? (subjectField.input as HTMLInputElement) : null, draft.subject],
+      [messageField.input as HTMLTextAreaElement, draft.message],
+    ];
+    for (const [input, value] of entries) if (input && value !== undefined) input.value = value;
+    if (draft.agentId && agentList.some((agent) => agent.id === draft.agentId)) { chosenId = draft.agentId; refresh(); }
+    const target = entries.map(([input]) => input).find((input) => input && !input.value) || messageField.input;
+    target.focus();
+  }
 
   // ---- Mount ----
   let host: HTMLElement | undefined;
@@ -283,6 +321,7 @@ function createWidget(config: WhatsAppWidgetConfig) {
       rm(dot);
       firstInput.focus();
     }
+    if (pendingDraft) { setOpen(true); applyDraft(pendingDraft); pendingDraft = undefined; }
     if (hasHours) {
       const timer = window.setInterval(() => { now = new Date(); refresh(); }, 60_000);
       cleanups.push(() => window.clearInterval(timer));
@@ -318,6 +357,13 @@ function createWidget(config: WhatsAppWidgetConfig) {
   return {
     open: () => { if (revealed) setOpen(true); },
     close: () => setOpen(false),
+    toggle: () => { if (revealed) setOpen(!open); },
+    isOpen: () => open,
+    openWithDraft(draft: WidgetDraft) {
+      if (!revealed) { pendingDraft = draft; return; }
+      setOpen(true);
+      applyDraft(draft);
+    },
     destroy() {
       for (const cleanup of cleanups) cleanup();
       (host || root).remove();
@@ -333,6 +379,9 @@ const api: WhatsAppChatWidgetApi = {
   },
   open: () => current && current.open(),
   close: () => current && current.close(),
+  toggle: () => current && current.toggle(),
+  openWithDraft: (draft) => current && current.openWithDraft(draft),
+  get isOpen() { return !!current && current.isOpen(); },
   destroy() {
     if (current) current.destroy();
     current = undefined;

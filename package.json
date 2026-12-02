@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-chat-widget-react",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "An accessible React contact widget that opens a WhatsApp message draft.",
   "license": "MIT",
   "type": "module",
@@ -9,10 +9,14 @@
   "homepage": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript#readme",
   "keywords": [
     "accessible",
+    "ai",
     "business-hours",
     "cdn",
     "chat-widget",
+    "lead-capture",
+    "live-chat",
     "multi-agent",
+    "n8n",
     "react",
     "rtl",
     "script-tag",
@@ -21,6 +25,7 @@
     "utm",
     "vanilla-js",
     "webflow",
+    "webhook",
     "whatsapp",
     "wordpress"
   ],
@@ -81,9 +86,34 @@
   },
   "size-limit": [
     {
-      "name": "WhatsAppChat (gzip, excluding react)",
+      "name": "React widget, default (gzip)",
       "path": "dist/index.js",
-      "limit": "8 kB",
+      "import": "{ WhatsAppChat }",
+      "limit": "12 kB",
+      "gzip": true,
+      "ignore": [
+        "react",
+        "react/jsx-runtime",
+        "react-dom"
+      ]
+    },
+    {
+      "name": "createWebhookTransport only (gzip)",
+      "path": "dist/index.js",
+      "import": "{ createWebhookTransport }",
+      "limit": "1 kB",
+      "gzip": true,
+      "ignore": [
+        "react",
+        "react/jsx-runtime",
+        "react-dom"
+      ]
+    },
+    {
+      "name": "WhatsAppWidgetProvider only (gzip)",
+      "path": "dist/index.js",
+      "import": "{ WhatsAppWidgetProvider, useWhatsAppWidget }",
+      "limit": "1 kB",
       "gzip": true,
       "ignore": [
         "react",
@@ -94,7 +124,7 @@
     {
       "name": "Standalone <script> build (gzip)",
       "path": "dist/standalone.global.js",
-      "limit": "8 kB",
+      "limit": "10 kB",
       "gzip": true
     }
   ],

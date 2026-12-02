@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+- Add `transport`: keep the default `"handoff"` (opens WhatsApp), or pass a `mode: "live"` adapter to chat inside the widget with a `role="log"` thread, composer, delivery status, retry, a transcript handoff to WhatsApp, and `sessionStorage` persistence keyed by the new `widgetId` prop.
+- Add `createWebhookTransport({ sendUrl, pollUrl?, pollIntervalMs?, headers? })` for n8n, Make, Zapier or a WhatsApp Cloud API proxy.
+- Add `ai` (bring your own model): `polishMessage` adds a "Draft with AI" button with Undo; `routeAndTriage` can route to an agent, show an instant reply with "That solved it" / "Still need a human", or refine the message. New `onDeflection` callback.
+- Add `webhookUrl` and `onBeforeHandoff`: every submission is sent without blocking the handoff (`sendBeacon`, falling back to keepalive `fetch`). Failures are ignored.
+- Add `WhatsAppWidgetProvider` and `useWhatsAppWidget()` with `open`, `close`, `toggle`, `openWithDraft` and `isOpen`. The widget still works without the provider.
+- Script-tag build: add `toggle()`, `openWithDraft()`, `isOpen`, `webhookUrl` and `onBeforeHandoff`.
+- If an async step runs out the browser's click activation, an "Open WhatsApp" button is shown instead of a popup that would be blocked.
+- Add 24 new `labels` keys. Nothing changes unless you use a new prop: the 0.7 behavior and DOM are unchanged.
+- The full React widget is about 11 kB gzipped (was 7.4 kB). `createWebhookTransport` and the provider are separate exports that add 0.7 kB and 0.4 kB only when imported.
+
 ## 0.7.0
 - Add a standalone build, `dist/standalone.global.js`, for sites without React (plain HTML, WordPress, Webflow, Shopify). Load it from unpkg or jsDelivr and start it with `data-*` attributes, or call `WhatsAppChatWidget.init(config)` with `open()`, `close()` and `destroy()`.
 - The standalone build uses the same markup and stylesheet as the React component, with a test that compares the two DOM trees. It renders in a Shadow DOM by default (`shadowDom: false` opts out), and adds `deepLink` and `onSubmit`.
