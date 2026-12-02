@@ -1,6 +1,6 @@
 # whatsapp-chat-widget-react
 
-> A floating WhatsApp contact widget for React 18/19. A launcher button opens a name/subject/message form, then opens a WhatsApp draft (wa.me) for the visitor to review and send. No backend, API key, jQuery or Bootstrap. ESM only, TypeScript types included, client component ("use client").
+> A floating WhatsApp contact widget for React 18/19. A launcher button opens a name/subject/message form, then opens a WhatsApp draft (wa.me) for the visitor to review and send. No backend, API key, jQuery, Bootstrap or runtime dependencies (about 7 kB gzipped including styles). ESM only, TypeScript types included, client component ("use client").
 
 ## Install and use
 
@@ -18,16 +18,21 @@ export default function App() {
 
 - No CSS import is needed: styles are injected on first render. Pass `injectStyles={false}` and import `whatsapp-chat-widget-react/styles.css` yourself to manage CSS (e.g. strict CSP).
 - Works in Next.js (App Router and Pages), Vite and Remix. Render it once, near the root layout.
-- `phoneNumber` must be international format, 7-15 digits, optional leading `+`, no spaces/dashes/leading zeros. If invalid, the form shows a notice and the submit button is disabled.
+- Phone numbers: international format, 7-15 digits, optional leading `+`, no spaces/dashes/leading zeros. If invalid, the form shows a notice and the submit button is disabled.
+- Business hours and page context are computed after mount, so there are no hydration mismatches.
 
-## Props (all optional except phoneNumber)
+## Props (all optional; `phoneNumber` is required unless `agents` is set)
 
-- Basic: `phoneNumber` (required), `title`, `buttonLabel`, `position` ("bottom-right" | "bottom-left")
-- Appearance: `variant` ("pill" | "icon"), `theme` ("green" | "brand" | "dark" | "light"), `accentColor` (any CSS color), `size` ("sm" | "md" | "lg"), `greeting`, `offset` ({ x, y } px), `zIndex`, `className`, `style`
-- Form: `fields` ({ name?: boolean; subject?: boolean }, false hides it), `hint`, `submitLabel`, `defaultMessage`, `messageTemplate` ((details) => string)
-- Visibility: `showAfter` (ms, or { ms, scrollPercent }), `hidden`, `hideOnPaths` (string[] with `*` wildcards)
-- Text: `labels` (partial of name, subject, message, close, fillAll, invalidNumber)
-- Behavior: `defaultOpen`, `onOpen`, `onClose`, `onSend({ name, subject, message })`, `injectStyles`
+- Basics: `phoneNumber`, `title`, `buttonLabel`, `position` ("bottom-right" | "bottom-left" | "bottom-end" | "bottom-start"), `dir` ("ltr" | "rtl" | "auto")
+- Agents: `agents` (`{ id, name, role?, phoneNumber, avatar?, businessHours? }[]`). Two or more show a radio-group picker; the WhatsApp chat opens with the selected agent's number. One agent is used directly without a picker. The first agent who is online is preselected.
+- Business hours: `businessHours` = `{ enabled?: boolean; timezone: string (IANA); schedule: Record<string, [start, end] | null>; offlineMessage?: string; allowOfflineMessages?: boolean }`. Times are "HH:MM" 24h, start inclusive, end exclusive, no ranges across midnight. Schedule keys are `mon`..`sun` or full day names; null or a missing day is closed. Shows an online/offline status and, when closed, the offline message. `allowOfflineMessages: false` disables sending while closed. Invalid config fails open with one console warning. Per-agent `businessHours` overrides the top-level one.
+- Page context: `includePageContext` = `true` or `{ includeUrl?, includeTitle?, includeUtm?, includeReferrer?, label? }`. Appends `---`, `Page: <title>`, `URL: <origin+path>`, `Source: <utm_source> / <utm_campaign>`, `UTM: medium=..., term=..., content=...`, and optionally `Referrer:`. Query strings and hashes are never included except the utm_* values; control characters are stripped.
+- Appearance: `variant` ("pill" | "icon"), `theme` ("green" | "brand" | "light" | "dark" | "auto"; auto = panel follows prefers-color-scheme), `accentColor` (any CSS color), `size` ("sm" | "md" | "lg"), `greeting`, `showNotificationDot` (until first open), `offset` ({ x, y } px), `zIndex`, `className`, `style`
+- Form: `fields` ({ name?: boolean; subject?: boolean }, false hides it), `hint`, `submitLabel`, `defaultMessage`, `messageTemplate` ((details) => string; details = { name, subject, message, page? })
+- Text: `labels` (partial of name, subject, message, close, fillAll, invalidNumber, online, offline, offlineMessage, chooseAgent)
+- Open state: `isOpen` + `onOpenChange(open)` (controlled), `defaultOpen` (uncontrolled), `onOpen`, `onClose`
+- Visibility: `showAfter` (ms, or { ms, scrollPercent }), `hidden`, `hideOnPaths` (string[] with `*` wildcards; follows client-side navigation)
+- Events and styles: `onSend(details, agent?)`, `injectStyles`
 - `iconOnly` is deprecated: use `variant="icon"`.
 
 Full machine-readable list with types, defaults and descriptions: props.schema.json (shipped in the package).
@@ -35,28 +40,45 @@ Full machine-readable list with types, defaults and descriptions: props.schema.j
 ## Recipes
 
 ```tsx
-// Round icon, bottom-left
-<WhatsAppChat phoneNumber="+12025550123" variant="icon" position="bottom-left" />
+// Multi-agent with business hours
+<WhatsAppChat
+  agents={[
+    { id: 'sales', name: 'Ada Obi', role: 'Sales', phoneNumber: '+2348011111111' },
+    { id: 'support', name: 'Tunde Bello', role: 'Support', phoneNumber: '+2348022222222' },
+  ]}
+  businessHours={{
+    timezone: 'Africa/Lagos',
+    schedule: { mon: ['09:00', '17:00'], tue: ['09:00', '17:00'], wed: ['09:00', '17:00'], thu: ['09:00', '17:00'], fri: ['09:00', '17:00'] },
+    offlineMessage: 'We reply Monday to Friday, 9am to 5pm WAT.',
+  }}
+/>
 
-// Message-only form with a custom message
-<WhatsAppChat phoneNumber="+12025550123" fields={{ name: false, subject: false }}
-  messageTemplate={({ message }) => `[Website] ${message}`} />
+// Page context and UTM attribution
+<WhatsAppChat phoneNumber="+12025550123" includePageContext />
 
-// Translations, delayed, hidden at checkout
-<WhatsAppChat phoneNumber="+12025550123" showAfter={5000} hideOnPaths={['/checkout/*']}
-  labels={{ name: 'Nom', subject: 'Sujet', message: 'Message', close: 'Fermer', fillAll: 'Veuillez tout remplir.' }} />
+// Open from your own button
+const [open, setOpen] = useState(false);
+<button onClick={() => setOpen(true)}>Chat with us</button>
+<WhatsAppChat phoneNumber="+12025550123" isOpen={open} onOpenChange={setOpen} />
+
+// Arabic / right-to-left
+<WhatsAppChat phoneNumber="+9715551234" dir="rtl" position="bottom-end"
+  labels={{ name: 'الاسم', subject: 'الموضوع', message: 'الرسالة', close: 'إغلاق', fillAll: 'يرجى ملء جميع الحقول.' }} />
+
+// Round icon, delayed, hidden at checkout
+<WhatsAppChat phoneNumber="+12025550123" variant="icon" showAfter={5000} hideOnPaths={['/checkout/*']} />
 ```
 
 ## Theming
 
-Prefer props (`theme`, `accentColor`, `size`, `offset`). CSS variables on `.wcr-widget`: `--wcr-accent`, `--wcr-on-accent`, `--wcr-border`, `--wcr-x`, `--wcr-y`. Class names are prefixed `wcr-`.
+Prefer props (`theme`, `accentColor`, `size`, `offset`). CSS variables on the widget or any ancestor: `--wa-primary`, `--wa-bg`, `--wa-text`, `--wa-radius`, `--wa-z-index`. Class names are prefixed `wcr-`. Layout uses CSS logical properties and flips in RTL.
 
 ## Behavior notes
 
 - The widget never sends the message itself or stores form data; it opens `https://wa.me/<number>?text=<encoded text>` in a new tab.
-- Default message text: "Name: ...", "Subject: ...", blank line, message. Hidden fields are omitted.
-- Accessibility: labelled form, Escape closes and returns focus to the launcher, `aria-expanded` on the launcher.
-- Do not use for sending WhatsApp Business API messages; it only prepares a chat link.
+- Default message text: "Name: ...", "Subject: ...", blank line, message, then the page-context footer if enabled. Hidden fields are omitted.
+- Accessibility: labelled form, Escape closes and returns focus to the launcher, `aria-expanded` on the launcher, native radio group for agents, status shown as text. Tested with axe-core.
+- Do not use for WhatsApp Business API messaging; it only prepares a chat link.
 
 ## Links
 

@@ -5,9 +5,28 @@
     {
       "name": "phoneNumber",
       "type": "string",
-      "required": true,
-      "description": "WhatsApp number in international format: 7–15 digits, optional leading `+`, no spaces or dashes.",
+      "required": false,
+      "description": "WhatsApp number in international format: 7–15 digits, optional leading `+`, no spaces or dashes.\nRequired unless `agents` is set; used when no agent is selected.",
       "example": "\"+12025550123\""
+    },
+    {
+      "name": "agents",
+      "type": "WhatsAppAgent[]",
+      "required": false,
+      "description": "People or departments to choose from. With two or more, a picker is shown and the chat opens with the\nselected agent's number. With one, that agent's number is used and no picker is shown."
+    },
+    {
+      "name": "businessHours",
+      "type": "BusinessHoursConfig",
+      "required": false,
+      "description": "Opening hours. Shows an online/offline indicator and an offline notice outside hours."
+    },
+    {
+      "name": "includePageContext",
+      "type": "boolean | PageContextOptions",
+      "required": false,
+      "description": "Append the page title, URL (without query or hash), UTM source and optionally referrer to the message.\n`true` includes the title, URL and UTM parameters.",
+      "default": "false"
     },
     {
       "name": "title",
@@ -25,10 +44,17 @@
     },
     {
       "name": "position",
-      "type": "'bottom-right' | 'bottom-left'",
+      "type": "'bottom-right' | 'bottom-left' | 'bottom-end' | 'bottom-start'",
       "required": false,
-      "description": "Which screen corner the widget sits in.",
+      "description": "Where the widget sits. `bottom-right` and `bottom-left` are physical; `bottom-end` and `bottom-start`\nfollow the reading direction (right in LTR, left in RTL for `bottom-end`).",
       "default": "\"bottom-right\""
+    },
+    {
+      "name": "dir",
+      "type": "'ltr' | 'rtl' | 'auto'",
+      "required": false,
+      "description": "Text direction. `auto` follows the page.",
+      "default": "\"auto\""
     },
     {
       "name": "variant",
@@ -53,9 +79,9 @@
     },
     {
       "name": "theme",
-      "type": "'green' | 'brand' | 'dark' | 'light'",
+      "type": "'green' | 'brand' | 'dark' | 'light' | 'auto'",
       "required": false,
-      "description": "`green` (dark green), `brand` (bright WhatsApp green), `dark`, or `light`.",
+      "description": "`green` (dark green), `brand` (bright WhatsApp green), `light`, `dark`, or `auto`\n(green launcher; the panel follows the visitor's light/dark preference).",
       "default": "\"green\""
     },
     {
@@ -76,7 +102,7 @@
       "name": "zIndex",
       "type": "number",
       "required": false,
-      "description": "CSS z-index of the widget.",
+      "description": "CSS z-index of the widget. Can also be set with `--wa-z-index`.",
       "default": "1000"
     },
     {
@@ -97,6 +123,13 @@
       "required": false,
       "description": "A short bubble above the closed launcher.",
       "example": "\"Chat with us 👋\""
+    },
+    {
+      "name": "showNotificationDot",
+      "type": "boolean",
+      "required": false,
+      "description": "Show a small notification dot on the launcher until the widget is first opened.",
+      "default": "false"
     },
     {
       "name": "hint",
@@ -130,20 +163,32 @@
       "name": "messageTemplate",
       "type": "(details: MessageDetails) => string",
       "required": false,
-      "description": "Builds the text sent to WhatsApp from the form details. Defaults to \"Name:\", \"Subject:\", then the message."
+      "description": "Builds the text sent to WhatsApp from the form details. Defaults to \"Name:\", \"Subject:\", the message, then the page context."
+    },
+    {
+      "name": "isOpen",
+      "type": "boolean",
+      "required": false,
+      "description": "Control the open state from outside. Pair with `onOpenChange`."
     },
     {
       "name": "defaultOpen",
       "type": "boolean",
       "required": false,
-      "description": "Start with the form open.",
+      "description": "Start with the form open (uncontrolled).",
       "default": "false"
+    },
+    {
+      "name": "onOpenChange",
+      "type": "(open: boolean) => void",
+      "required": false,
+      "description": "Called whenever the visitor opens or closes the form."
     },
     {
       "name": "labels",
       "type": "Partial<WhatsAppChatLabels>",
       "required": false,
-      "description": "Override built-in text, for translations. Keys: name, subject, message, close, fillAll, invalidNumber."
+      "description": "Override built-in text, for translations. Keys: name, subject, message, close, fillAll, invalidNumber, online, offline, offlineMessage, chooseAgent."
     },
     {
       "name": "showAfter",
@@ -180,9 +225,9 @@
     },
     {
       "name": "onSend",
-      "type": "(details: MessageDetails) => void",
+      "type": "(details: MessageDetails, agent?: WhatsAppAgent) => void",
       "required": false,
-      "description": "Called with the form details when the visitor opens WhatsApp."
+      "description": "Called with the form details (and the chosen agent's id) when the visitor opens WhatsApp."
     },
     {
       "name": "injectStyles",

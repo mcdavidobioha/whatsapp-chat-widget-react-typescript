@@ -145,3 +145,208 @@ describe('matchesPath', () => {
     expect(matchesPath('/axb', ['/a.b'])).toBe(false);
   });
 });
+
+import axe from 'axe-core';
+import { renderToString } from 'react-dom/server';
+
+const agents = [
+  { id: 'sales', name: 'Ada Obi', role: 'Sales', phoneNumber: '+2348011111111' },
+  { id: 'support', name: 'Tunde Bello', role: 'Support', phoneNumber: '+2348022222222' },
+];
+const mondayHours = (start: string, end: string) => ({
+  timezone: 'UTC', schedule: { mon: [start, end] as [string, string] },
+});
+const monday10am = new Date('2026-03-02T10:00:00Z');
+
+function submitDefaults() {
+  fill('Name', 'Ada');
+  fill('Subject', 'Order');
+  fill('Message', 'Hello');
+  fireEvent.submit(screen.getByLabelText('Message').closest('form')!);
+}
+
+describe('agents', () => {
+  it('shows a picker and routes to the selected agent', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const onSend = vi.fn();
+    render(<WhatsAppChat agents={agents} defaultOpen onSend={onSend} />);
+    expect(screen.getByRole('group', { name: 'Who would you like to chat with?' })).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    submitDefaults();
+    expect(new URL(String(open.mock.calls[0][0])).pathname).toBe('/2348011111111');
+    fireEvent.click(screen.getByRole('radio', { name: /Tunde Bello/ }));
+    submitDefaults();
+    expect(new URL(String(open.mock.calls[1][0])).pathname).toBe('/2348022222222');
+    expect(onSend.mock.calls[1][1]).toMatchObject({ id: 'support' });
+  });
+
+  it('uses a single agent without a picker, and the top-level number when there are no agents', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const { unmount } = render(<WhatsAppChat agents={[agents[1]]} phoneNumber={phoneNumber} defaultOpen />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    submitDefaults();
+    expect(new URL(String(open.mock.calls[0][0])).pathname).toBe('/2348022222222');
+    unmount();
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen />);
+    submitDefaults();
+    expect(new URL(String(open.mock.calls[1][0])).pathname).toBe('/12025550123');
+  });
+
+  it('shows each agent\'s own status and preselects the first agent who is online', () => {
+    vi.useFakeTimers({ now: monday10am });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const withHours = [
+      { ...agents[0], businessHours: mondayHours('12:00', '18:00') }, // closed at 10:00
+      { ...agents[1], businessHours: mondayHours('09:00', '17:00') }, // open
+    ];
+    render(<WhatsAppChat agents={withHours} defaultOpen />);
+    expect(screen.getByRole('radio', { name: /Ada Obi/ }).closest('label')!.textContent).toContain('Offline');
+    expect(screen.getByRole('radio', { name: /Tunde Bello/ }).closest('label')!.textContent).toContain('Online');
+    expect((screen.getByRole('radio', { name: /Tunde Bello/ }) as HTMLInputElement).checked).toBe(true);
+    submitDefaults();
+    expect(new URL(String(open.mock.calls[0][0])).pathname).toBe('/2348022222222');
+  });
+});
+
+describe('business hours', () => {
+  it('shows online status and no notice when open', () => {
+    vi.useFakeTimers({ now: monday10am });
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen businessHours={mondayHours('09:00', '17:00')} />);
+    expect(screen.getByText('Online')).toBeTruthy();
+    expect(screen.queryByText(/offline right now/i)).toBeNull();
+  });
+
+  it('shows the offline status and message when closed, but still allows sending by default', () => {
+    vi.useFakeTimers({ now: monday10am });
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen
+      businessHours={{ ...mondayHours('12:00', '18:00'), offlineMessage: 'Back at noon' }} />);
+    expect(screen.getByText('Offline')).toBeTruthy();
+    expect(screen.getByText('Back at noon')).toBeTruthy();
+    submitDefaults();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks sending when allowOfflineMessages is false', () => {
+    vi.useFakeTimers({ now: monday10am });
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen
+      businessHours={{ ...mondayHours('12:00', '18:00'), allowOfflineMessages: false }} />);
+    expect((screen.getByRole('button', { name: 'Open in WhatsApp' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('updates when time passes', () => {
+    vi.useFakeTimers({ now: new Date('2026-03-02T08:59:30Z') });
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen businessHours={mondayHours('09:00', '17:00')} />);
+    expect(screen.getByText('Offline')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(60_000); });
+    expect(screen.getByText('Online')).toBeTruthy();
+  });
+
+  it('renders no status on the server, so hydration matches', () => {
+    const html = renderToString(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen businessHours={mondayHours('09:00', '17:00')} />);
+    expect(html).not.toContain('wcr-status');
+    expect(html).not.toContain('wcr-offline');
+  });
+});
+
+describe('page context', () => {
+  it('appends the footer with title, url and utm, never the query token', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    window.history.pushState({}, '', '/pricing?utm_source=ads&utm_campaign=spring&token=secret#x');
+    document.title = 'Pricing';
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen includePageContext />);
+    fill('Name', 'Ada');
+    fill('Subject', 'Hi');
+    fill('Message', 'Hello');
+    fireEvent.submit(screen.getByLabelText('Message').closest('form')!);
+    const text = new URL(String(open.mock.calls[0][0])).searchParams.get('text')!;
+    expect(text).toContain('---\nPage: Pricing\nURL: http://localhost:3000/pricing\nSource: ads / spring');
+    expect(text).not.toContain('secret');
+  });
+
+  it('passes page to a custom template and onSend, and is off by default', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const onSend = vi.fn();
+    const template = vi.fn((d: { message: string }) => d.message);
+    const { unmount } = render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen includePageContext
+      messageTemplate={template} onSend={onSend} />);
+    submitDefaults();
+    expect(template.mock.calls[0][0]).toHaveProperty('page');
+    expect(onSend.mock.calls[0][0].page.text).toContain('URL:');
+    unmount();
+    render(<WhatsAppChat phoneNumber={phoneNumber} defaultOpen />);
+    submitDefaults();
+    expect(new URL(String(open.mock.calls[1][0])).searchParams.get('text')).not.toContain('URL:');
+  });
+});
+
+describe('controlled state, notification dot and direction', () => {
+  it('follows isOpen and reports changes through onOpenChange', () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(<WhatsAppChat phoneNumber={phoneNumber} isOpen={false} onOpenChange={onOpenChange} />);
+    const launcher = screen.getByRole('button', { name: 'Chat on WhatsApp' });
+    fireEvent.click(launcher);
+    expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    expect(launcher.getAttribute('aria-expanded')).toBe('false'); // parent has not changed the prop yet
+    rerender(<WhatsAppChat phoneNumber={phoneNumber} isOpen onOpenChange={onOpenChange} />);
+    expect(launcher.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close WhatsApp form' }));
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('shows the notification dot until first opened', () => {
+    render(<WhatsAppChat phoneNumber={phoneNumber} showNotificationDot />);
+    const launcher = screen.getByRole('button', { name: 'Chat on WhatsApp' });
+    expect(launcher.querySelector('.wcr-dot')).not.toBeNull();
+    fireEvent.click(launcher);
+    expect(launcher.querySelector('.wcr-dot')).toBeNull();
+    fireEvent.click(launcher);
+    expect(launcher.querySelector('.wcr-dot')).toBeNull();
+  });
+
+  it('sets direction and theme attributes', () => {
+    const { container, rerender } = render(<WhatsAppChat phoneNumber={phoneNumber} dir="rtl" theme="auto" position="bottom-end" />);
+    const root = container.firstElementChild!;
+    expect(root.getAttribute('dir')).toBe('rtl');
+    expect(root.getAttribute('data-theme')).toBe('auto');
+    expect(root.getAttribute('data-position')).toBe('bottom-end');
+    rerender(<WhatsAppChat phoneNumber={phoneNumber} />);
+    expect(container.firstElementChild!.hasAttribute('dir')).toBe(false);
+  });
+});
+
+describe('keyboard and focus', () => {
+  it('moves focus to the first field on open, closes on Escape and returns focus to the launcher', () => {
+    render(<WhatsAppChat phoneNumber={phoneNumber} />);
+    const launcher = screen.getByRole('button', { name: 'Chat on WhatsApp' });
+    fireEvent.click(launcher);
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(launcher.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(launcher);
+  });
+});
+
+describe('accessibility (axe)', () => {
+  async function violations(node: Element) {
+    const results = await axe.run(node, { rules: { 'color-contrast': { enabled: false } } });
+    return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`);
+  }
+
+  it('has no violations for the closed launcher', async () => {
+    const { container } = render(<WhatsAppChat phoneNumber={phoneNumber} />);
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it('has no violations for the open form with agents, hours and an offline notice', async () => {
+    vi.useRealTimers();
+    const { container } = render(<WhatsAppChat agents={agents} defaultOpen includePageContext
+      businessHours={mondayHours('00:00', '00:01')} />);
+    expect(await violations(container)).toEqual([]);
+  });
+
+  it('has no violations in the icon variant with a greeting', async () => {
+    const { container } = render(<WhatsAppChat phoneNumber={phoneNumber} variant="icon" greeting="Hi" showNotificationDot />);
+    expect(await violations(container)).toEqual([]);
+  });
+});

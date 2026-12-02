@@ -1,7 +1,11 @@
+import type { PageContext } from './pageContext.js';
+
 export interface MessageDetails {
   name: string;
   subject: string;
   message: string;
+  /** Present when `includePageContext` is enabled. */
+  page?: PageContext;
 }
 
 export function normalizePhoneNumber(value: string) {
@@ -14,7 +18,8 @@ export function defaultMessageTemplate(details: MessageDetails) {
     details.name && `Name: ${details.name}`,
     details.subject && `Subject: ${details.subject}`,
   ].filter(Boolean).join('\n');
-  return header ? `${header}\n\n${details.message}` : details.message;
+  const body = header ? `${header}\n\n${details.message}` : details.message;
+  return details.page?.text ? `${body}\n\n${details.page.text}` : body;
 }
 
 export function createWhatsAppUrl(

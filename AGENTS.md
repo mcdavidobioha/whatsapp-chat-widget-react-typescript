@@ -4,9 +4,9 @@ React widget package `whatsapp-chat-widget-react`. For using the widget, read `l
 
 ## Working on this repo
 
-- `npm ci`, then `npm test` (runs the build, Node tests on `dist/message.js`, then Vitest component tests in `test/*.test.tsx`).
+- `npm ci`, then `npm run lint`, `npm test` (build, Node tests on `dist/message.js`, then Vitest component and axe tests in `test/*.test.tsx`) and `npm run size`.
 - `npm run dev` starts the Vite demo in `demo/`.
-- Source is in `src/`: `WhatsAppChat.tsx` (component and props), `message.ts` (phone validation and WhatsApp URL), `styles.css` (single source of CSS).
+- Source is in `src/`: `WhatsAppChat.tsx` (component and props), `message.ts` (phone validation and WhatsApp URL), `hours.ts` (business hours), `pageContext.ts` (page and UTM footer), `hooks.ts`, `labels.ts`, `styles.css` (single source of CSS).
 - Generated, do not edit: `src/styles.generated.ts` (from `styles.css`, gitignored) and `props.schema.json` (from the `WhatsAppChatProps` interface; regenerate with `npm run build`, commit the result).
 - When you add or change a prop: update its TSDoc (with `@default`/`@example`), `README.md`, `llms.txt`, `CHANGELOG.md`, and add a test.
 - CSS rules must stay scoped under `.wcr-widget` and class names prefixed `wcr-`.

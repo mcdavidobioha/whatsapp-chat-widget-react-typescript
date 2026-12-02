@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-chat-widget-react",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "An accessible React contact widget that opens a WhatsApp message draft.",
   "license": "MIT",
   "type": "module",
@@ -8,10 +8,15 @@
   "bugs": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript/issues",
   "homepage": "https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript#readme",
   "keywords": [
+    "accessible",
+    "business-hours",
+    "chat-widget",
+    "multi-agent",
     "react",
+    "rtl",
     "typescript",
-    "whatsapp",
-    "chat-widget"
+    "utm",
+    "whatsapp"
   ],
   "exports": {
     ".": {
@@ -36,24 +41,42 @@
     "dev": "vite demo",
     "build": "node scripts/inline-css.mjs && node scripts/props-schema.mjs && tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.mjs && vitest run",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "lint": "tsc -p tsconfig.json --noEmit",
+    "size": "npm run build && size-limit"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
+    "@size-limit/preset-small-lib": "^14.3.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "size-limit": "^14.3.0",
     "typescript": "~5.9.3",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "size-limit": [
+    {
+      "name": "WhatsAppChat (gzip, excluding react)",
+      "path": "dist/index.js",
+      "limit": "8 kB",
+      "gzip": true,
+      "ignore": [
+        "react",
+        "react/jsx-runtime",
+        "react-dom"
+      ]
+    }
+  ]
 }
