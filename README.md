@@ -64,6 +64,15 @@ Replace the example with a WhatsApp-enabled number that includes its country cod
 | `defaultMessage` | Pre-fills the message field | empty |
 | `messageTemplate` | `(details) => string` that builds the text sent to WhatsApp | `Name`, `Subject`, then message |
 
+**Visibility and text**
+
+| Prop | Meaning | Default |
+| --- | --- | --- |
+| `showAfter` | Delay the launcher: milliseconds, or `{ ms, scrollPercent }` to also wait for scrolling | immediately |
+| `hidden` | Hide the widget entirely | `false` |
+| `hideOnPaths` | Pathnames to hide on; `*` matches anything, such as `/checkout/*`. Follows client-side navigation. | none |
+| `labels` | Override built-in text: `name`, `subject`, `message`, `close`, `fillAll`, `invalidNumber` | English |
+
 **Behavior**
 
 | Prop | Meaning | Default |
@@ -84,6 +93,14 @@ Replace the example with a WhatsApp-enabled number that includes its country cod
   phoneNumber="+12025550123"
   fields={{ name: false, subject: false }}
   messageTemplate={({ message }) => `[Website] ${message}`}
+/>
+
+// French labels, shown after 5 seconds, hidden at checkout
+<WhatsAppChat
+  phoneNumber="+12025550123"
+  showAfter={5000}
+  hideOnPaths={['/checkout/*']}
+  labels={{ name: 'Nom', subject: 'Sujet', message: 'Message', close: 'Fermer', fillAll: 'Veuillez tout remplir.' }}
 />
 
 // Analytics

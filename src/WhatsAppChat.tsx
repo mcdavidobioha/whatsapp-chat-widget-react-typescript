@@ -14,6 +14,100 @@ function injectStyles() {
   document.head.appendChild(style);
 }
 
+export interface WhatsAppChatLabels {
+  name: string;
+  subject: string;
+  message: string;
+  /** Accessible name of the close button. */
+  close: string;
+  /** Shown when a required field is empty. */
+  fillAll: string;
+  /** Shown when the phone number is invalid. */
+  invalidNumber: string;
+}
+
+const defaultLabels: WhatsAppChatLabels = {
+  name: 'Name',
+  subject: 'Subject',
+  message: 'Message',
+  close: 'Close WhatsApp form',
+  fillAll: 'Please fill in every field.',
+  invalidNumber: 'WhatsApp contact is unavailable: the phone number is invalid.',
+};
+
+export interface ShowAfter {
+  /** Wait this many milliseconds. */
+  ms?: number;
+  /** Wait until the visitor has scrolled this percentage of the page (0–100). */
+  scrollPercent?: number;
+}
+
+/** Match a pathname against patterns where `*` matches any characters. */
+export function matchesPath(pathname: string, patterns: readonly string[]) {
+  return patterns.some((pattern) => {
+    const source = pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    return new RegExp(`^${source}$`).test(pathname);
+  });
+}
+
+function usePathname(enabled: boolean) {
+  const [pathname, setPathname] = useState('');
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => setPathname(window.location.pathname);
+    update();
+    const w = window as unknown as { __wcrHistoryPatched?: boolean };
+    if (!w.__wcrHistoryPatched) {
+      w.__wcrHistoryPatched = true;
+      for (const method of ['pushState', 'replaceState'] as const) {
+        const original = window.history[method];
+        window.history[method] = function (this: History, ...args: Parameters<History['pushState']>) {
+          const result = original.apply(this, args);
+          window.dispatchEvent(new Event('wcr:locationchange'));
+          return result;
+        };
+      }
+    }
+    window.addEventListener('popstate', update);
+    window.addEventListener('wcr:locationchange', update);
+    return () => {
+      window.removeEventListener('popstate', update);
+      window.removeEventListener('wcr:locationchange', update);
+    };
+  }, [enabled]);
+  return pathname;
+}
+
+function useRevealed(showAfter: number | ShowAfter | undefined) {
+  const rule = typeof showAfter === 'number' ? { ms: showAfter } : showAfter;
+  const needed = rule !== undefined && ((rule.ms ?? 0) > 0 || (rule.scrollPercent ?? 0) > 0);
+  const [revealed, setRevealed] = useState(!needed);
+  const ms = rule?.ms ?? 0;
+  const scrollPercent = rule?.scrollPercent ?? 0;
+  useEffect(() => {
+    if (!needed) return;
+    let timeDone = ms <= 0;
+    let scrollDone = scrollPercent <= 0;
+    const check = () => { if (timeDone && scrollDone) setRevealed(true); };
+    const timer = ms > 0 ? window.setTimeout(() => { timeDone = true; check(); }, ms) : undefined;
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const percent = max <= 0 ? 100 : (window.scrollY / max) * 100;
+      if (percent >= scrollPercent) { scrollDone = true; check(); }
+    };
+    if (scrollPercent > 0) {
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    }
+    check();
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [needed, ms, scrollPercent]);
+  return revealed;
+}
+
 export interface WhatsAppChatProps {
   /** International number with country code, with an optional leading +. */
   phoneNumber: string;
@@ -49,6 +143,14 @@ export interface WhatsAppChatProps {
   /** Build the text that is sent to WhatsApp. */
   messageTemplate?: (details: MessageDetails) => string;
   defaultOpen?: boolean;
+  /** Override built-in text, for translations. */
+  labels?: Partial<WhatsAppChatLabels>;
+  /** Delay the launcher by milliseconds, or until the visitor scrolls. */
+  showAfter?: number | ShowAfter;
+  /** Hide the widget entirely. */
+  hidden?: boolean;
+  /** Hide on these pathnames. `*` matches any characters, e.g. `/checkout/*`. */
+  hideOnPaths?: string[];
   onOpen?: () => void;
   onClose?: () => void;
   /** Called with the form details when the visitor opens WhatsApp. */
@@ -78,6 +180,10 @@ export function WhatsAppChat({
   fields,
   messageTemplate,
   defaultOpen = false,
+  labels,
+  showAfter,
+  hidden = false,
+  hideOnPaths,
   onOpen,
   onClose,
   onSend,
@@ -92,6 +198,10 @@ export function WhatsAppChat({
   const showName = fields?.name !== false;
   const showSubject = fields?.subject !== false;
   const shape = variant ?? (iconOnly ? 'icon' : 'pill');
+  const text = { ...defaultLabels, ...labels };
+  const revealed = useRevealed(showAfter);
+  const pathname = usePathname(Boolean(hideOnPaths?.length));
+  const pathHidden = Boolean(hideOnPaths?.length) && (pathname === '' || matchesPath(pathname, hideOnPaths ?? []));
 
   useInsertionEffect(() => {
     if (shouldInjectStyles) injectStyles();
@@ -122,7 +232,7 @@ export function WhatsAppChat({
     };
 
     if ((showName && !details.name) || (showSubject && !details.subject) || !details.message) {
-      setFormError('Please fill in every field.');
+      setFormError(text.fillAll);
       return;
     }
     if (!validNumber) return;
@@ -140,6 +250,8 @@ export function WhatsAppChat({
     ...style,
   } as CSSProperties;
 
+  if (hidden || !revealed || pathHidden) return null;
+
   return (
     <div className={className ? `wcr-widget ${className}` : 'wcr-widget'} style={rootStyle}
       data-position={position} data-size={size} data-theme={theme}
@@ -152,25 +264,25 @@ export function WhatsAppChat({
       <section className="wcr-panel" id={`${id}-panel`} aria-labelledby={`${id}-title`} hidden={!open}>
         <div className="wcr-heading">
           <h2 id={`${id}-title`}>{title}</h2>
-          <button type="button" className="wcr-close" aria-label="Close WhatsApp form" onClick={close}>×</button>
+          <button type="button" className="wcr-close" aria-label={text.close} onClick={close}>×</button>
         </div>
         <p className="wcr-hint" id={`${id}-hint`}>{hint}</p>
         <form className="wcr-form" aria-describedby={`${id}-hint`} onSubmit={submit}>
           {showName && (
-            <label htmlFor={`${id}-name`}>Name
+            <label htmlFor={`${id}-name`}>{text.name}
               <input id={`${id}-name`} name="name" autoComplete="name" ref={firstInput} maxLength={120} required />
             </label>
           )}
           {showSubject && (
-            <label htmlFor={`${id}-subject`}>Subject
+            <label htmlFor={`${id}-subject`}>{text.subject}
               <input id={`${id}-subject`} name="subject" maxLength={180} required ref={showName ? undefined : firstInput} />
             </label>
           )}
-          <label htmlFor={`${id}-message`}>Message
+          <label htmlFor={`${id}-message`}>{text.message}
             <textarea id={`${id}-message`} name="message" rows={3} maxLength={1000} required
               defaultValue={defaultMessage} ref={showName || showSubject ? undefined : firstInput} />
           </label>
-          {!validNumber && <p className="wcr-error" role="status">WhatsApp contact is unavailable: the phone number is invalid.</p>}
+          {!validNumber && <p className="wcr-error" role="status">{text.invalidNumber}</p>}
           {formError && <p className="wcr-error" role="alert">{formError}</p>}
           <button className="wcr-primary" type="submit" disabled={!validNumber}>{submitLabel}</button>
         </form>
