@@ -355,7 +355,7 @@ Not on React? `dist/standalone.global.js` is the same widget as one dependency-f
 
 ```html
 <script
-  src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js"
+  src="https://unpkg.com/whatsapp-chat-widget-react@0.8.0/dist/standalone.global.js"
   data-phone="+2348012345678"
   data-title="Chat with Acme"
   data-hint="We usually reply within minutes."
@@ -366,14 +366,14 @@ Not on React? `dist/standalone.global.js` is the same widget as one dependency-f
 ></script>
 ```
 
-Also on jsDelivr: `https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js`. Pin a version in production.
+Also on jsDelivr: `https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.8.0/dist/standalone.global.js`. Pin a version in production.
 
-To make the browser refuse a tampered file, add Subresource Integrity to a pinned version. The hash for 0.7.0 is:
+To make the browser refuse a tampered file, add Subresource Integrity to a pinned version. The hash for 0.8.0 is:
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js"
-  integrity="sha384-IlDGvGsHvHLttOy8D6RqvtcknnxcnjpuNeT4jSJJM8OMB915yM1Auu1tLxxJvHwe"
+  src="https://cdn.jsdelivr.net/npm/whatsapp-chat-widget-react@0.8.0/dist/standalone.global.js"
+  integrity="sha384-U6N1gok5xf5rct/3nSeCFVawnzbrR59BPOB13LXoQ2ABZ6TqK3nnV3LUBmeFllG5"
   crossorigin="anonymous"
   data-phone="+2348012345678"
   defer
@@ -385,7 +385,7 @@ For another version, compute it with `curl -sL <url> | openssl dgst -sha384 -bin
 **Or start it from JavaScript** for anything the attributes cannot express (callbacks, agents, hours):
 
 ```html
-<script src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js"></script>
+<script src="https://unpkg.com/whatsapp-chat-widget-react@0.8.0/dist/standalone.global.js"></script>
 <script>
   WhatsAppChatWidget.init({
     agents: [

@@ -46,7 +46,7 @@ Full machine-readable list with types, defaults and descriptions: props.schema.j
 - `WhatsAppWidgetProvider` and `useWhatsAppWidget()` return `{ isOpen, open, close, toggle, openWithDraft({ name?, subject?, message?, agentId? }) }`. The widget works without the provider. The same methods exist on `window.WhatsAppChatWidget` in the script-tag build, which also supports `webhookUrl`, `onBeforeHandoff`, `ai` and `onDeflection` (not `transport`), plus `WhatsAppChatWidget.createOpenAICompatibleAI(...)`.
 
 ## Without React (script tag)
-For plain HTML, WordPress, Webflow, Shopify: `<script src="https://unpkg.com/whatsapp-chat-widget-react@0.7.0/dist/standalone.global.js" data-phone="+2348012345678" data-title="Chat with us" defer></script>` starts the widget with no JavaScript. Options are kebab-case `data-*` attributes (`data-show-after="3000"`); objects and arrays are JSON (`data-agents='[...]'`, `data-business-hours='{...}'`); `data-config='{...}'` takes the whole config.
+For plain HTML, WordPress, Webflow, Shopify: `<script src="https://unpkg.com/whatsapp-chat-widget-react@0.8.0/dist/standalone.global.js" data-phone="+2348012345678" data-title="Chat with us" defer></script>` starts the widget with no JavaScript. Options are kebab-case `data-*` attributes (`data-show-after="3000"`); objects and arrays are JSON (`data-agents='[...]'`, `data-business-hours='{...}'`); `data-config='{...}'` takes the whole config.
 Global API: `WhatsAppChatWidget.init(config)`, `.open()`, `.close()`, `.destroy()`. `config` has the same keys as the React props, plus `onSubmit` (same as `onSend`), `deepLink` (use `whatsapp://send`) and `shadowDom` (default true; set false to render in the page). Renders inside a Shadow DOM by default.
 
 ## Recipes
