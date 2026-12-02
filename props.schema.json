@@ -240,7 +240,7 @@
       "name": "ai",
       "type": "WhatsAppAIConfig",
       "required": false,
-      "description": "Bring-your-own-AI hooks: `polishMessage` adds a \"Draft with AI\" button, and `routeAndTriage` can route to an agent,\nanswer instantly, or refine the message before it is sent. The widget never calls an LLM or holds a key."
+      "description": "Bring-your-own-AI hooks: `polishMessage` adds a \"Polish with AI\" button, and `routeAndTriage` can route to an agent,\nanswer instantly, or refine the message before it is sent. The widget never calls an LLM or holds a key."
     },
     {
       "name": "webhookUrl",

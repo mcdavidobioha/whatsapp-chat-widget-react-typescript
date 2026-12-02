@@ -7,6 +7,7 @@
  */
 import { WHATSAPP_ICON_PATH } from './core/icon.js';
 import { widgetCss } from './core/styles.js';
+import { createOpenAICompatibleAI } from './adapters/openai.js';
 import { buildSubmission, openWhatsApp, runBeforeHandoff, sendLead } from './core/lead.js';
 import type { ShowAfter, WhatsAppAgent, WhatsAppChatLabels, WhatsAppWidgetConfig, WidgetDraft } from './core/types.js';
 import {
@@ -28,6 +29,8 @@ export interface WhatsAppChatWidgetApi {
   openWithDraft(draft: WidgetDraft): void;
   /** Whether the form is currently open. */
   readonly isOpen: boolean;
+  /** Connect the `ai` option to any OpenAI-compatible endpoint. Point it at your own proxy, never at a provider with a key. */
+  createOpenAICompatibleAI: typeof createOpenAICompatibleAI;
   /** Remove the widget, its styles and its listeners. */
   destroy(): void;
 }
@@ -40,6 +43,7 @@ declare global {
 
 const STYLE_ID = 'wcr-widget-styles';
 const SVG_NS = 'http://www.w3.org/2000/svg';
+const MIN_POLISH_LENGTH = 10;
 
 type Attrs = Record<string, string | boolean | undefined>;
 
@@ -156,6 +160,13 @@ function createWidget(config: WhatsAppWidgetConfig) {
     }
   }
 
+  const ai = config.ai;
+  let busy = false;
+  let routedId: string | undefined;
+  let routedNote: HTMLElement | null = null;
+  let instant: HTMLElement | null = null;
+  let polishState: { busy: boolean; original?: string; error?: boolean } = { busy: false };
+  const toolbar = ai && ai.polishMessage ? h('div', { class: 'wcr-toolbar' }) : null;
   let readyLink: HTMLElement | null = null;
   let pendingDraft: WidgetDraft | undefined;
   let errorNote: HTMLElement | null = null;
@@ -216,13 +227,131 @@ function createWidget(config: WhatsAppWidgetConfig) {
     }
 
     invalidNote = place(invalidNote, valid ? null : () => h('p', { class: 'wcr-error', role: 'status' }, text.invalidNumber), errorNote || submit);
-    submit.disabled = !valid || (closed && !!hours && hours.allowOfflineMessages === false);
+    submit.disabled = !valid || busy || (closed && !!hours && hours.allowOfflineMessages === false);
+    submit.textContent = busy ? text.thinking : (config.submitLabel || 'Open in WhatsApp');
+    if (busy) form.setAttribute('aria-busy', 'true'); else form.removeAttribute('aria-busy');
+    const routedAgent = routedId ? agentList.find((agent) => agent.id === routedId) : undefined;
+    const badge = routedAgent ? text.routedTo.replace('{name}', routedAgent.name) : '';
+    if (!badge) { rm(routedNote); routedNote = null; }
+    else {
+      if (!routedNote) { routedNote = h('p', { class: 'wcr-routed', role: 'status' }); form.insertBefore(routedNote, (nameField || subjectField || messageField).label); }
+      routedNote.textContent = badge;
+    }
   }
 
   function setError(message: string) {
     rm(errorNote);
     errorNote = null;
     if (message) { errorNote = h('p', { class: 'wcr-error', role: 'alert' }, message); form.insertBefore(errorNote, submit); }
+  }
+
+  // ---- AI: Polish with AI, routing and instant replies ----
+  const area = messageField.input as HTMLTextAreaElement;
+
+  function renderToolbar() {
+    if (!toolbar) return;
+    const show = area.value.trim().length >= MIN_POLISH_LENGTH || polishState.busy || polishState.original !== undefined || polishState.error;
+    if (!show) { rm(toolbar); return; }
+    if (!toolbar.isConnected) form.insertBefore(toolbar, submit);
+    toolbar.textContent = '';
+    const done = polishState.original !== undefined && !polishState.busy;
+    const polishButton = h('button', { type: 'button', class: 'wcr-tool', disabled: polishState.busy, 'aria-busy': polishState.busy ? 'true' : undefined }, polishState.busy ? text.polishing : text.polish);
+    polishButton.addEventListener('click', polishDraft);
+    toolbar.append(polishButton);
+    if (done) {
+      const undoButton = h('button', { type: 'button', class: 'wcr-tool' }, text.undo);
+      undoButton.addEventListener('click', () => {
+        area.value = polishState.original as string;
+        polishState = { busy: false };
+        renderToolbar();
+        area.focus();
+      });
+      toolbar.append(undoButton);
+    }
+    toolbar.append(h('span', { class: 'wcr-sr-only', role: 'status' }, done ? text.polished : ''));
+    if (polishState.error) toolbar.append(h('span', { class: 'wcr-error', role: 'alert' }, text.polishFailed));
+  }
+
+  async function polishDraft() {
+    if (!ai || !ai.polishMessage || polishState.busy || area.value.trim().length < MIN_POLISH_LENGTH) return;
+    const original = area.value;
+    polishState = { busy: true };
+    renderToolbar();
+    try {
+      const result = await ai.polishMessage(original, buildPageContext(config.includePageContext || true) || { utm: {}, text: '' });
+      if (typeof result === 'string' && result.trim()) {
+        area.value = result.trim().slice(0, 1000);
+        polishState = { busy: false, original };
+      } else polishState = { busy: false };
+    } catch (error) {
+      polishState = { busy: false, error: true };
+    }
+    renderToolbar();
+  }
+
+  area.addEventListener('input', () => {
+    if (polishState.error) polishState = { busy: false, original: polishState.original };
+    renderToolbar();
+  });
+
+  type Details = Parameters<typeof buildSubmission>[0];
+
+  async function triage(details: Details, agent: WhatsAppAgent | undefined) {
+    busy = true;
+    refresh();
+    let chosen = agent;
+    let outgoing = details;
+    try {
+      const result = await (ai as NonNullable<typeof ai>).routeAndTriage!({
+        name: details.name,
+        subject: details.subject,
+        message: details.message,
+        agents: agentList.map((a) => (a.role ? { id: a.id, name: a.name, role: a.role } : { id: a.id, name: a.name })),
+      });
+      const routed = result.suggestedAgentId ? agentList.find((a) => a.id === result.suggestedAgentId) : undefined;
+      if (routed) { chosen = routed; chosenId = routed.id; routedId = routed.id; }
+      if (result.refinedMessage && result.refinedMessage.trim()) outgoing = { ...details, message: result.refinedMessage.trim() };
+      if (result.instantReply && result.instantReply.trim()) {
+        busy = false;
+        refresh();
+        showInstant(result.instantReply.trim(), outgoing, chosen);
+        return;
+      }
+    } catch (error) {
+      // Triage is an extra. If it fails, the visitor still gets through.
+    }
+    busy = false;
+    refresh();
+    deliver(outgoing, chosen, numberOf(chosen));
+  }
+
+  function showInstant(reply: string, details: Details, agent: WhatsAppAgent | undefined) {
+    const routedAgent = routedId ? agentList.find((a) => a.id === routedId) : undefined;
+    const solved = h('button', { type: 'button', class: 'wcr-primary' }, text.solved);
+    const human = h('button', { type: 'button', class: 'wcr-secondary' }, text.needHuman);
+    instant = h('div', { class: 'wcr-instant', role: 'status' },
+      routedAgent ? h('p', { class: 'wcr-routed' }, text.routedTo.replace('{name}', routedAgent.name)) : null,
+      h('h3', {}, text.instantReplyTitle), h('p', { class: 'wcr-instant-reply' }, reply),
+      h('div', { class: 'wcr-actions' }, solved, human));
+    formView.hidden = true;
+    body.insertBefore(instant, formView);
+    const report = (resolved: boolean) => {
+      if (config.onDeflection) config.onDeflection({ reply, resolved, submission: buildSubmission(details, agent) });
+    };
+    solved.addEventListener('click', () => {
+      report(true);
+      rm(instant);
+      const close = h('button', { type: 'button', class: 'wcr-secondary' }, text.close);
+      instant = h('div', { class: 'wcr-instant', role: 'status' }, h('p', { class: 'wcr-instant-reply' }, text.resolved), close);
+      body.insertBefore(instant, formView);
+      close.addEventListener('click', () => { rm(instant); formView.hidden = false; setOpen(false, true); });
+    });
+    human.addEventListener('click', () => {
+      report(false);
+      rm(instant);
+      formView.hidden = false;
+      deliver(details, agent, numberOf(agent));
+    });
   }
 
   function setOpen(next: boolean, returnFocus = false) {
@@ -264,7 +393,9 @@ function createWidget(config: WhatsAppWidgetConfig) {
     const page = buildPageContext(config.includePageContext);
     const full = page ? { ...details, page } : details;
     setError('');
-    deliver(full, selected, number);
+    if (busy) return;
+    if (ai && ai.routeAndTriage) triage(full, selected);
+    else deliver(full, selected, number);
   });
 
   /** Webhook, callbacks, then WhatsApp. With no async callback this runs synchronously, so popup blockers stay quiet. */
@@ -292,6 +423,7 @@ function createWidget(config: WhatsAppWidgetConfig) {
       [messageField.input as HTMLTextAreaElement, draft.message],
     ];
     for (const [input, value] of entries) if (input && value !== undefined) input.value = value;
+    renderToolbar();
     if (draft.agentId && agentList.some((agent) => agent.id === draft.agentId)) { chosenId = draft.agentId; refresh(); }
     const target = entries.map(([input]) => input).find((input) => input && !input.value) || messageField.input;
     target.focus();
@@ -312,6 +444,7 @@ function createWidget(config: WhatsAppWidgetConfig) {
       document.body.append(host);
     }
     refresh();
+    renderToolbar();
     if (config.defaultOpen) {
       // Like the React component: start open without firing onOpen.
       open = true;
@@ -382,6 +515,7 @@ const api: WhatsAppChatWidgetApi = {
   toggle: () => current && current.toggle(),
   openWithDraft: (draft) => current && current.openWithDraft(draft),
   get isOpen() { return !!current && current.isOpen(); },
+  createOpenAICompatibleAI,
   destroy() {
     if (current) current.destroy();
     current = undefined;

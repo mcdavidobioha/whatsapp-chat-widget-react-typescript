@@ -94,7 +94,7 @@ export interface WhatsAppChatLabels {
   offlineMessage: string;
   /** Legend of the agent picker. */
   chooseAgent: string;
-  /** "Draft with AI" button (needs `ai.polishMessage`). */
+  /** "Polish with AI" button (needs `ai.polishMessage`). */
   polish: string;
   polishing: string;
   /** Restores the text from before the AI draft. */
@@ -170,6 +170,10 @@ export interface WhatsAppWidgetConfig {
   onClose?: () => void;
   /** Called with the form details (and the chosen agent) just before WhatsApp opens. */
   onSubmit?: (details: MessageDetails, agent?: WhatsAppAgent) => void;
+  /** Bring-your-own-AI hooks. Build them with `createOpenAICompatibleAI` (available as `WhatsAppChatWidget.createOpenAICompatibleAI`). */
+  ai?: WhatsAppAIConfig;
+  /** Called when the visitor answers an AI instant reply. */
+  onDeflection?: (event: { reply: string; resolved: boolean; submission: FormattedSubmission }) => void;
   /** Alias of `onSubmit`, matching the React prop name. */
   onSend?: (details: MessageDetails, agent?: WhatsAppAgent) => void;
   /** POST every submission to this URL as JSON, without blocking the handoff (beacon, falling back to keepalive fetch). */
@@ -213,12 +217,19 @@ export interface WhatsAppTransportAdapter {
   subscribe?: (onIncomingMessage: (message: IncomingMessage) => void, context?: { sessionId: string }) => () => void;
 }
 
+/** An agent as shown to the AI: id, name and role only. Phone numbers are never sent. */
+export interface AgentConfig {
+  id: string;
+  name: string;
+  role?: string;
+}
+
 /** Bring-your-own-AI hooks. The widget never calls an LLM itself and never sees an API key. */
 export interface WhatsAppAIConfig {
-  /** Rewrite the visitor's draft. Powers the "Draft with AI" button. */
+  /** Rewrite the visitor's draft. Powers the "Polish with AI" button (shown once the draft has 10 or more characters). */
   polishMessage?: (draft: string, context: PageContext) => Promise<string>;
   /** Runs on submit, before sending. Can pick an agent, answer instantly, or refine the message. Failures are ignored. */
-  routeAndTriage?: (payload: { name: string; subject: string; message: string }) => Promise<{
+  routeAndTriage?: (payload: { name: string; subject: string; message: string; agents?: AgentConfig[] }) => Promise<{
     suggestedAgentId?: string;
     instantReply?: string;
     refinedMessage?: string;

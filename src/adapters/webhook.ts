@@ -1,4 +1,4 @@
-import type { FormattedSubmission, IncomingMessage, WhatsAppTransportAdapter } from './types.js';
+import type { FormattedSubmission, IncomingMessage, WhatsAppTransportAdapter } from '../core/types.js';
 
 export interface WebhookTransportOptions {
   /** Receives each visitor message as a JSON POST (a `FormattedSubmission`). Respond with `{ "messageId": "..." }` if you can. */

@@ -38,6 +38,10 @@
     "./standalone": {
       "types": "./dist/standalone.d.ts",
       "default": "./dist/standalone.global.js"
+    },
+    "./adapters": {
+      "types": "./dist/adapters/index.d.ts",
+      "import": "./dist/adapters/index.js"
     }
   },
   "types": "./dist/index.d.ts",
@@ -98,19 +102,21 @@
       ]
     },
     {
-      "name": "createWebhookTransport only (gzip)",
-      "path": "dist/index.js",
+      "name": "adapters: createWebhookTransport only",
+      "path": "dist/adapters/index.js",
       "import": "{ createWebhookTransport }",
       "limit": "1 kB",
-      "gzip": true,
-      "ignore": [
-        "react",
-        "react/jsx-runtime",
-        "react-dom"
-      ]
+      "gzip": true
     },
     {
-      "name": "WhatsAppWidgetProvider only (gzip)",
+      "name": "adapters: createOpenAICompatibleAI only",
+      "path": "dist/adapters/index.js",
+      "import": "{ createOpenAICompatibleAI }",
+      "limit": "1.5 kB",
+      "gzip": true
+    },
+    {
+      "name": "WhatsAppWidgetProvider only",
       "path": "dist/index.js",
       "import": "{ WhatsAppWidgetProvider, useWhatsAppWidget }",
       "limit": "1 kB",
@@ -122,9 +128,9 @@
       ]
     },
     {
-      "name": "Standalone <script> build (gzip)",
+      "name": "Standalone <script> build",
       "path": "dist/standalone.global.js",
-      "limit": "10 kB",
+      "limit": "12 kB",
       "gzip": true
     }
   ],

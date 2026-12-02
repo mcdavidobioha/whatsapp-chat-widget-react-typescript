@@ -13,7 +13,7 @@ A floating contact form for React 18 and 19. It collects a name, subject, and me
 
 ![Agent picker with business hours in light, dark and right-to-left layouts](docs/widget-preview.png)
 
-See [FEATURES.md](./FEATURES.md) for the full feature list.
+See [FEATURES.md](./FEATURES.md) for the full feature list, and [docs/ai-and-webhooks.md](./docs/ai-and-webhooks.md) for backend recipes (Claude, OpenAI, Cloudflare Workers, n8n).
 
 ## Why this widget
 
@@ -193,7 +193,8 @@ Everything here is optional and off by default. With none of these props set, th
 ### Live chat
 
 ```tsx
-import { WhatsAppChat, createWebhookTransport } from 'whatsapp-chat-widget-react';
+import { WhatsAppChat } from 'whatsapp-chat-widget-react';
+import { createWebhookTransport } from 'whatsapp-chat-widget-react/adapters';
 
 // Create the transport once, outside your component.
 const transport = createWebhookTransport({
@@ -223,44 +224,39 @@ To write your own transport, implement `WhatsAppTransportAdapter`: `mode`, `send
 
 ### Bring your own AI
 
+The fastest way is `createOpenAICompatibleAI`, which speaks the standard `/v1/chat/completions` format (OpenAI, Claude through OpenRouter or LiteLLM, Cloudflare AI Gateway, Groq, Ollama). **Point it at your own server, never straight at a provider.** A key in the browser is visible to every visitor. [docs/ai-and-webhooks.md](./docs/ai-and-webhooks.md) has copy-paste proxies for Claude and OpenAI (Next.js App Router and Cloudflare Workers).
+
 ```tsx
-// Vercel AI SDK, behind your own API route so no key reaches the browser
+import { WhatsAppChat } from 'whatsapp-chat-widget-react';
+import { createOpenAICompatibleAI } from 'whatsapp-chat-widget-react/adapters';
+
+// Create once, outside your component.
+const ai = createOpenAICompatibleAI({
+  endpoint: '/api/whatsapp-ai',        // your proxy
+  model: 'gpt-4.1-mini',
+  enableRouting: true,                 // also pick an agent and answer simple questions
+  systemPrompt: 'Open Mon to Sat, 9am to 5pm. Delivery takes 3 to 5 days.', // business facts for instant replies
+});
+
+<WhatsAppChat agents={agents} ai={ai} />
+```
+
+Or write the two functions yourself (any SDK, any model):
+
+```tsx
 <WhatsAppChat
-  phoneNumber="+2348012345678"
+  agents={agents}
   ai={{
-    polishMessage: async (draft, page) => {
-      const res = await fetch('/api/polish', { method: 'POST', body: JSON.stringify({ draft, page: page.url }) });
-      return (await res.json()).text;
-    },
-    routeAndTriage: async ({ subject, message }) => {
-      const res = await fetch('/api/triage', { method: 'POST', body: JSON.stringify({ subject, message }) });
-      return res.json(); // { suggestedAgentId?, instantReply?, refinedMessage? }
-    },
+    polishMessage: async (draft, page) => (await fetch('/api/polish', { method: 'POST', body: JSON.stringify({ draft }) })).text(),
+    routeAndTriage: async ({ subject, message, agents }) =>
+      (await fetch('/api/triage', { method: 'POST', body: JSON.stringify({ subject, message, agents }) })).json(),
   }}
-  agents={[
-    { id: 'sales', name: 'Sales', phoneNumber: '+2348011111111' },
-    { id: 'support', name: 'Support', phoneNumber: '+2348022222222' },
-  ]}
 />
 ```
 
-```ts
-// app/api/polish/route.ts (Next.js, Vercel AI SDK)
-import { generateText } from 'ai';
-import { openai } from '@ai-sdk/openai';
+`agents` in the triage payload carries only `id`, `name` and `role`. Phone numbers are never sent to your AI.
 
-export async function POST(req: Request) {
-  const { draft } = await req.json();
-  const { text } = await generateText({
-    model: openai('gpt-4.1-mini'),
-    system: 'Rewrite the visitor message to be clear and polite. Keep their meaning and language. Reply with the message only.',
-    prompt: draft,
-  });
-  return Response.json({ text });
-}
-```
-
-- **`polishMessage(draft, pageContext)`** adds a "Draft with AI" button under the message field. It shows a loading state, replaces the draft, and offers Undo to restore the visitor's own words. If your function throws, the text is left alone and a short notice appears.
+- **`polishMessage(draft, pageContext)`** adds a "Polish with AI" button under the message field once the visitor has typed 10 characters. It shows a loading state, replaces the draft, and offers Undo to restore the visitor's own words. If your function throws, the text is left alone and a short notice appears.
 - **`routeAndTriage({ name, subject, message })`** runs on submit, before sending. A `suggestedAgentId` that matches an entry in `agents` routes the message to that agent and shows a "Routed to Support" badge. An `instantReply` is shown in the widget with "That solved it" (ends it, nothing is sent) and "Still need a human on WhatsApp" (continues to WhatsApp or live chat). `refinedMessage` replaces the message that is sent. If your function throws, the visitor is sent through unchanged.
 - Keep a short timeout on your own endpoint. The widget waits for `routeAndTriage` while showing "Checking…".
 
@@ -365,7 +361,7 @@ For another version, compute it with `curl -sL <url> | openssl dgst -sha384 -bin
 
 **Style isolation.** By default the widget renders inside a Shadow DOM, so your site's CSS cannot restyle it and its CSS cannot leak out. Set `shadowDom: false` (or `data-shadow-dom="false"`) to render in the page instead, for example to style it with your own CSS; the stylesheet is then injected once, however many times `init` runs. `--wa-primary`, `--wa-bg`, `--wa-text`, `--wa-radius` and `--wa-z-index` set on `:root` pass through the Shadow DOM boundary.
 
-**Size.** About 9.3 kB gzipped, with the stylesheet inlined. The standalone build supports the lead webhook, `onBeforeHandoff` and the `toggle`, `openWithDraft` and `isOpen` methods. Live chat (`transport`) and the AI helpers (`ai`) are React-only for now.
+**Size.** About 9.3 kB gzipped, with the stylesheet inlined. The standalone build supports the lead webhook, `onBeforeHandoff` and the `toggle`, `openWithDraft` and `isOpen` methods. Live chat (`transport`) is React-only for now. The AI helpers work here too: `ai: WhatsAppChatWidget.createOpenAICompatibleAI({ ... })`.
 
 ## Accessibility
 

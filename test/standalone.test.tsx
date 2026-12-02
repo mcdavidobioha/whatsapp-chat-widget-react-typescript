@@ -6,6 +6,7 @@ import type { WhatsAppWidgetConfig } from '../src/core/types.js';
 
 type Api = {
   init(c: WhatsAppWidgetConfig): void; open(): void; close(): void; destroy(): void;
+  createOpenAICompatibleAI(o: { endpoint: string; model: string; enableRouting?: boolean }): { polishMessage?: unknown };
   toggle(): void; openWithDraft(d: { name?: string; subject?: string; message?: string; agentId?: string }): void; readonly isOpen: boolean;
 };
 const api = () => (window as unknown as { WhatsAppChatWidget: Api }).WhatsAppChatWidget;
@@ -100,7 +101,7 @@ describe('data-* auto-initialisation', () => {
 
 describe('window.WhatsAppChatWidget', () => {
   it('exposes init, open, close and destroy', () => {
-    expect(Object.keys(api()).sort()).toEqual(['close', 'destroy', 'init', 'isOpen', 'open', 'openWithDraft', 'toggle']);
+    expect(Object.keys(api()).sort()).toEqual(['close', 'createOpenAICompatibleAI', 'destroy', 'init', 'isOpen', 'open', 'openWithDraft', 'toggle']);
   });
 
   it('opens and closes with callbacks', () => {
@@ -246,6 +247,95 @@ describe('lead webhook and onBeforeHandoff', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect($<HTMLAnchorElement>('a.wcr-link-button').getAttribute('href')).toContain('https://wa.me/12025550123');
     vi.unstubAllGlobals();
+  });
+});
+
+describe('AI in the script build', () => {
+  const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+  it('shows "Polish with AI" from 10 characters, polishes, and Undo restores', async () => {
+    const polishMessage = vi.fn(async () => 'A much clearer message.');
+    api().init({ phoneNumber: phone, shadowDom: false, ai: { polishMessage } });
+    api().open();
+    expect(widget().querySelector('.wcr-toolbar')).toBeNull();
+    const box = $<HTMLTextAreaElement>('textarea[name=message]');
+    box.value = 'short';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(widget().querySelector('.wcr-toolbar')).toBeNull();
+    box.value = 'quick draft here';
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    const button = $<HTMLButtonElement>('.wcr-toolbar .wcr-tool');
+    expect(button.textContent).toBe('Polish with AI');
+    button.click();
+    expect($<HTMLButtonElement>('.wcr-toolbar .wcr-tool').textContent).toBe('Polishing…');
+    await settle();
+    expect(box.value).toBe('A much clearer message.');
+    expect(polishMessage).toHaveBeenCalledWith('quick draft here', expect.objectContaining({ utm: expect.anything() }));
+    [...widget().querySelectorAll<HTMLButtonElement>('.wcr-tool')].find((b) => b.textContent === 'Undo')!.click();
+    expect(box.value).toBe('quick draft here');
+  });
+
+  it('keeps the text and says so when polishing fails', async () => {
+    api().init({ phoneNumber: phone, shadowDom: false, defaultMessage: 'a long enough draft', ai: { polishMessage: async () => { throw new Error('x'); } } });
+    api().open();
+    $<HTMLButtonElement>('.wcr-toolbar .wcr-tool').click();
+    await settle();
+    expect($('.wcr-toolbar [role=alert]').textContent).toContain("Couldn't polish with AI");
+    expect($<HTMLTextAreaElement>('textarea[name=message]').value).toBe('a long enough draft');
+  });
+
+  it('routes to the suggested agent and sends the refined message', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const routeAndTriage = vi.fn(async () => ({ suggestedAgentId: 'support', refinedMessage: 'Refined' }));
+    api().init({ agents: team, shadowDom: false, ai: { routeAndTriage } });
+    api().open();
+    submitForm();
+    expect($<HTMLButtonElement>('button[type=submit]').textContent).toBe('Checking…');
+    await settle();
+    expect(routeAndTriage).toHaveBeenCalledWith({
+      name: 'Ada', subject: 'Hi', message: 'Hello',
+      agents: [{ id: 'sales', name: 'Ada Obi', role: 'Sales' }, { id: 'support', name: 'Tunde Bello', role: 'Support' }],
+    });
+    expect(new URL(String(open.mock.calls[0][0])).pathname).toBe('/2348022222222');
+    expect(new URL(String(open.mock.calls[0][0])).searchParams.get('text')).toContain('Refined');
+    expect($('.wcr-routed').textContent).toBe('Routed to Tunde Bello');
+  });
+
+  it('shows an instant reply; "That solved it" sends nothing, "Still need a human" continues', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const onDeflection = vi.fn();
+    api().init({ phoneNumber: phone, shadowDom: false, onDeflection, ai: { routeAndTriage: async () => ({ instantReply: 'We open at 9.' }) } });
+    api().open();
+    submitForm();
+    await settle();
+    expect($('.wcr-instant-reply').textContent).toBe('We open at 9.');
+    expect($('form').parentElement!.hidden).toBe(true);
+    [...widget().querySelectorAll<HTMLButtonElement>('.wcr-instant button')].find((b) => b.textContent === 'That solved it')!.click();
+    expect(widget().textContent).toContain('Glad that helped!');
+    expect(open).not.toHaveBeenCalled();
+    expect(onDeflection).toHaveBeenCalledWith(expect.objectContaining({ resolved: true }));
+
+    api().init({ phoneNumber: phone, shadowDom: false, ai: { routeAndTriage: async () => ({ instantReply: 'Try the FAQ.' }) } });
+    api().open();
+    submitForm();
+    await settle();
+    [...widget().querySelectorAll<HTMLButtonElement>('.wcr-instant button')].find((b) => b.textContent === 'Still need a human on WhatsApp')!.click();
+    await settle();
+    expect(open).toHaveBeenCalledTimes(1);
+    expect($('form').parentElement!.hidden).toBe(false);
+  });
+
+  it('still sends when routing throws', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    api().init({ phoneNumber: phone, shadowDom: false, ai: { routeAndTriage: async () => { throw new Error('down'); } } });
+    api().open();
+    submitForm();
+    await settle();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes createOpenAICompatibleAI on the global', () => {
+    expect(api().createOpenAICompatibleAI({ endpoint: '/x', model: 'm' }).polishMessage).toBeTypeOf('function');
   });
 });
 
@@ -436,6 +526,8 @@ describe('parity with the React component', () => {
       fields: { subject: false }, defaultMessage: 'Hi', businessHours: { ...always(false), offlineMessage: 'Closed' },
     }],
     ['invalid number', { phoneNumber: '12', defaultOpen: true }],
+    ['AI toolbar with a long default message', { defaultOpen: true, defaultMessage: 'a message that is long enough', ai: { polishMessage: async (d: string) => d } }],
+    ['AI configured, short message', { defaultOpen: true, ai: { polishMessage: async (d: string) => d, routeAndTriage: async () => ({}) } }],
   ];
   type WhatsAppChatPropsLite = WhatsAppWidgetConfig;
 

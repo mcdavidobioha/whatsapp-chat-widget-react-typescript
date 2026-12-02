@@ -48,13 +48,15 @@ Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how t
 - **Conversation view.** After the pre-chat form the panel becomes a `role="log"` thread with `aria-live="polite"`, a composer (`Enter` sends, `Shift+Enter` adds a line), and a delivery status on every message (Sending, Sent, Delivered, Not sent with Retry).
 - **Session persistence.** The conversation survives a page reload through `sessionStorage`, keyed by `widgetId`. "End chat" clears it.
 - **Continue on WhatsApp.** A button in the live view hands the whole transcript to `wa.me` at any time.
-- **`createWebhookTransport`.** A ready adapter for n8n, Make, Zapier or a WhatsApp Cloud API proxy: `{ sendUrl, pollUrl?, pollIntervalMs?, headers? }`. Polling de-duplicates replies and pauses while the tab is hidden.
+- **`createWebhookTransport`** (from `whatsapp-chat-widget-react/adapters`). A ready adapter for n8n, Make, Zapier or a WhatsApp Cloud API proxy: `{ sendUrl, pollUrl?, pollIntervalMs?, headers? }`. Polling de-duplicates replies and pauses while the tab is hidden.
 - **Retry and failure handling.** Failed sends are marked and can be retried. A message left "sending" at reload is shown as failed.
 
 ## Bring your own AI (v0.8)
 
 - **No SDKs, no keys.** The widget only calls functions you provide.
-- **Draft with AI.** `ai.polishMessage(draft, pageContext)` adds a button with a loading state and an Undo that restores the visitor's own words. Failures leave the text unchanged.
+- **Polish with AI.** `ai.polishMessage(draft, pageContext)` adds a button once the visitor has typed 10 characters, with a loading state and an Undo that restores their own words. Failures leave the text unchanged.
+- **`createOpenAICompatibleAI`.** From `whatsapp-chat-widget-react/adapters`: connects `ai` to any `/v1/chat/completions` endpoint (OpenAI, Claude through OpenRouter or LiteLLM, Cloudflare AI Gateway, Groq, Ollama) with `endpoint`, `model`, `headers`, `systemPrompt` and `enableRouting`. Point it at your own proxy; the docs include copy-paste ones.
+- **Private by design.** The triage payload carries agent id, name and role only, never phone numbers.
 - **Auto-routing.** `ai.routeAndTriage(...)` can return `suggestedAgentId`. A matching agent is selected and a "Routed to Support" badge is shown.
 - **Instant replies.** If `instantReply` is returned, it is shown with "That solved it" and "Still need a human on WhatsApp". `onDeflection` reports the choice.
 - **Refined messages.** `refinedMessage` replaces the text that is sent.
@@ -73,7 +75,7 @@ Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how t
 - **`WhatsAppWidgetProvider` and `useWhatsAppWidget()`.** `{ isOpen, open, close, toggle, openWithDraft }`.
 - **`openWithDraft({ name?, subject?, message?, agentId? })`.** Opens the widget, fills the fields, selects the agent and focuses the first empty field. Calls made before the widget is visible run when it appears.
 - **Optional.** `<WhatsAppChat />` works without the provider.
-- **Tree-shakeable.** The provider adds under 0.5 kB, and `createWebhookTransport` under 0.7 kB, only when imported.
+- **Tree-shakeable.** The provider adds under 0.5 kB, `createWebhookTransport` 0.7 kB and `createOpenAICompatibleAI` 1.2 kB, only when imported.
 
 ## Without React: the script-tag build (v0.7)
 
@@ -83,7 +85,8 @@ Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how t
 - **Style isolation.** Renders in a Shadow DOM by default so site CSS cannot break it. `shadowDom: false` opts out, with a duplicate-safe style tag.
 - **Same widget.** Identical markup and styles as the React component, with a test that compares the two.
 - **Also supported:** agents, business hours, page context, `showAfter`, `deepLink` (`whatsapp://send`), `onSubmit`, `webhookUrl`, `onBeforeHandoff`.
-- **Not yet in the script build:** `transport` (live chat) and `ai`.
+- **Also in the script build:** `ai` (with `WhatsAppChatWidget.createOpenAICompatibleAI`) and `onDeflection`.
+- **Not yet in the script build:** `transport` (live chat).
 
 ## Accessibility
 
@@ -105,10 +108,11 @@ Everything `whatsapp-chat-widget-react` does, as of v0.8.0. Each item says how t
 
 ## Quality
 
-- **105 tests** (Vitest, Testing Library, jsdom, node:test), including a React-versus-script DOM parity check.
+- **125 tests** (Vitest, Testing Library, jsdom, node:test), including a React-versus-script DOM parity check.
 - **Size budgets in CI** with `size-limit`, per entry point.
 - **Provenance.** Published from GitHub Actions through npm trusted publishing, with a provenance statement.
 - **Subresource Integrity** hashes documented for the CDN build.
+- **Backend recipes** in `docs/ai-and-webhooks.md`: Claude and OpenAI proxies for Next.js and Cloudflare Workers, plus n8n and WhatsApp Cloud API setup.
 - **MIT licensed.**
 
 ## Not included (on purpose)

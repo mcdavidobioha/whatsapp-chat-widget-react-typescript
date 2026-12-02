@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
-  WhatsAppChat, WhatsAppWidgetProvider, createWebhookTransport, useWhatsAppWidget,
+  WhatsAppChat, WhatsAppWidgetProvider, useWhatsAppWidget,
   type IncomingMessage, type WhatsAppTransportAdapter,
 } from '../src/index.js';
+import { createWebhookTransport } from '../src/adapters/index.js';
 
 const phone = '+12025550123';
 const team = [
@@ -178,17 +179,17 @@ describe('createWebhookTransport', () => {
   });
 });
 
-describe('AI: Draft with AI', () => {
+describe('AI: Polish with AI', () => {
   it('replaces the draft, announces it, and restores the original with Undo', async () => {
     const polishMessage = vi.fn(async (draft: string) => `Polished: ${draft}`);
     render(<WhatsAppChat phoneNumber={phone} defaultOpen ai={{ polishMessage }} />);
     fill('Message', 'need quote');
-    fireEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
-    expect(screen.getByRole('button', { name: 'Drafting…' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Polish with AI' }));
+    expect(screen.getByRole('button', { name: 'Polishing…' })).toHaveProperty('disabled', true);
     await waitFor(() => expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Polished: need quote'));
     expect(polishMessage.mock.calls[0][0]).toBe('need quote');
     expect(polishMessage.mock.calls[0][1]).toHaveProperty('utm');
-    expect(screen.getByText('Draft updated. Undo is available.')).not.toBeNull();
+    expect(screen.getByText('Message polished. Undo is available.')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('need quote');
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
@@ -196,19 +197,25 @@ describe('AI: Draft with AI', () => {
 
   it('keeps the text and says so when the AI fails; shows no button without polishMessage', async () => {
     render(<WhatsAppChat phoneNumber={phone} defaultOpen ai={{ polishMessage: async () => { throw new Error('quota'); } }} />);
-    fill('Message', 'keep me');
-    fireEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
-    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't draft with AI");
-    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('keep me');
+    fill('Message', 'keep me as it is');
+    fireEvent.click(screen.getByRole('button', { name: 'Polish with AI' }));
+    expect((await screen.findByRole('alert')).textContent).toContain("Couldn't polish with AI");
+    expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('keep me as it is');
     cleanup();
     render(<WhatsAppChat phoneNumber={phone} defaultOpen />);
-    expect(screen.queryByRole('button', { name: 'Draft with AI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Polish with AI' })).toBeNull();
   });
 
-  it('does nothing for an empty draft', () => {
+  it('only offers the button once the draft has 10 characters', () => {
     const polishMessage = vi.fn(async (d: string) => d);
     render(<WhatsAppChat phoneNumber={phone} defaultOpen ai={{ polishMessage }} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Draft with AI' }));
+    expect(screen.queryByRole('button', { name: 'Polish with AI' })).toBeNull();
+    fill('Message', 'too short');
+    expect(screen.queryByRole('button', { name: 'Polish with AI' })).toBeNull();
+    fill('Message', 'long enough now');
+    expect(screen.getByRole('button', { name: 'Polish with AI' })).not.toBeNull();
+    fill('Message', 'short');
+    expect(screen.queryByRole('button', { name: 'Polish with AI' })).toBeNull();
     expect(polishMessage).not.toHaveBeenCalled();
   });
 });
@@ -221,7 +228,10 @@ describe('AI: routing and instant replies', () => {
     render(<WhatsAppChat agents={team} defaultOpen ai={{ routeAndTriage }} onSend={onSend} />);
     submitForm('my login broke');
     await waitFor(() => expect(open).toHaveBeenCalled());
-    expect(routeAndTriage).toHaveBeenCalledWith({ name: 'Ada', subject: 'Pricing', message: 'my login broke' });
+    expect(routeAndTriage).toHaveBeenCalledWith({
+      name: 'Ada', subject: 'Pricing', message: 'my login broke',
+      agents: [{ id: 'sales', name: 'Sales' }, { id: 'support', name: 'Support' }], // ids, names and roles only: no phone numbers
+    });
     const url = new URL(String(open.mock.calls[0][0]));
     expect(url.pathname).toBe('/2348022222222');
     expect(url.searchParams.get('text')).toContain('Refined text');

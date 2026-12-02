@@ -119,7 +119,7 @@ export interface WhatsAppChatProps {
    */
   transport?: 'handoff' | WhatsAppTransportAdapter;
   /**
-   * Bring-your-own-AI hooks: `polishMessage` adds a "Draft with AI" button, and `routeAndTriage` can route to an agent,
+   * Bring-your-own-AI hooks: `polishMessage` adds a "Polish with AI" button, and `routeAndTriage` can route to an agent,
    * answer instantly, or refine the message before it is sent. The widget never calls an LLM or holds a key.
    */
   ai?: WhatsAppAIConfig;
@@ -134,6 +134,9 @@ export interface WhatsAppChatProps {
   /** Inject the widget CSS automatically. Set to false to import `whatsapp-chat-widget-react/styles.css` yourself. @default true */
   injectStyles?: boolean;
 }
+
+/** The "Polish with AI" button appears once the visitor has typed this much. */
+const MIN_POLISH_LENGTH = 10;
 
 type View =
   | { kind: 'form' }
@@ -216,6 +219,7 @@ export function WhatsAppChat({
   const [busy, setBusy] = useState(false);
   const [routedId, setRoutedId] = useState<string>();
   const [polish, setPolish] = useState<{ busy: boolean; original?: string; error?: boolean }>({ busy: false });
+  const [messageLength, setMessageLength] = useState(defaultMessage.length);
   const [session, setSession] = useState<LiveSession | null>(null);
   const [draft, setDraft] = useState<WidgetDraft>();
   const launcher = useRef<HTMLButtonElement>(null);
@@ -300,6 +304,7 @@ export function WhatsAppChat({
     ] as const;
     if (!fieldsInOrder.some(([node]) => node) ) return;
     for (const [node, value] of fieldsInOrder) if (node && value !== undefined) node.value = value;
+    if (messageRef.current) setMessageLength(messageRef.current.value.trim().length);
     if (draft.agentId && agentList.some((agent) => agent.id === draft.agentId)) setChosenId(draft.agentId);
     (fieldsInOrder.map(([node]) => node).find((node) => node && !node.value) ?? messageRef.current)?.focus();
     setDraft(undefined);
@@ -345,13 +350,14 @@ export function WhatsAppChat({
 
   async function polishDraft() {
     const field = messageRef.current;
-    if (!field || !ai?.polishMessage || polish.busy || !field.value.trim()) return;
+    if (!field || !ai?.polishMessage || polish.busy || field.value.trim().length < MIN_POLISH_LENGTH) return;
     const original = field.value;
     setPolish({ busy: true });
     try {
       const result = await ai.polishMessage(original, pageContextForAI());
       if (typeof result === 'string' && result.trim()) {
         field.value = result.trim().slice(0, 1000);
+        setMessageLength(field.value.length);
         setPolish({ busy: false, original });
       } else setPolish({ busy: false });
     } catch (error) {
@@ -360,7 +366,10 @@ export function WhatsAppChat({
   }
 
   function undoPolish() {
-    if (messageRef.current && polish.original !== undefined) messageRef.current.value = polish.original;
+    if (messageRef.current && polish.original !== undefined) {
+      messageRef.current.value = polish.original;
+      setMessageLength(polish.original.length);
+    }
     setPolish({ busy: false });
     messageRef.current?.focus();
   }
@@ -456,7 +465,12 @@ export function WhatsAppChat({
     if (ai?.routeAndTriage) {
       setBusy(true);
       try {
-        const result = await ai.routeAndTriage({ name: details.name, subject: details.subject, message: details.message });
+        const result = await ai.routeAndTriage({
+          name: details.name,
+          subject: details.subject,
+          message: details.message,
+          agents: agentList.map((a) => (a.role ? { id: a.id, name: a.name, role: a.role } : { id: a.id, name: a.name })),
+        });
         const routed = result.suggestedAgentId ? agentList.find((a) => a.id === result.suggestedAgentId) : undefined;
         if (routed) {
           agent = routed;
@@ -589,9 +603,10 @@ export function WhatsAppChat({
           )}
           <label htmlFor={`${id}-message`}>{text.message}
             <textarea id={`${id}-message`} name="message" rows={3} maxLength={1000} required
-              defaultValue={defaultMessage} ref={messageRef} />
+              defaultValue={defaultMessage} ref={messageRef}
+              onChange={(event) => { setMessageLength(event.target.value.trim().length); if (polish.error) setPolish({ busy: false, original: polish.original }); }} />
           </label>
-          {ai?.polishMessage && (
+          {ai?.polishMessage && (messageLength >= MIN_POLISH_LENGTH || polish.busy || polish.original !== undefined || polish.error) && (
             <div className="wcr-toolbar">
               <button type="button" className="wcr-tool" onClick={polishDraft} disabled={polish.busy} aria-busy={polish.busy || undefined}>
                 {polish.busy ? text.polishing : text.polish}
