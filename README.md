@@ -1,6 +1,7 @@
 # WhatsApp Chat Widget for React
 
 [![npm version](https://img.shields.io/npm/v/whatsapp-chat-widget-react)](https://www.npmjs.com/package/whatsapp-chat-widget-react)
+[![npm weekly downloads](https://img.shields.io/npm/dw/whatsapp-chat-widget-react)](https://www.npmjs.com/package/whatsapp-chat-widget-react)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/whatsapp-chat-widget-react)](https://bundlephobia.com/package/whatsapp-chat-widget-react)
 [![CI](https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript/actions/workflows/ci.yml/badge.svg)](https://github.com/mcdavidobioha/whatsapp-chat-widget-react-typescript/actions/workflows/ci.yml)
 [![license: MIT](https://img.shields.io/npm/l/whatsapp-chat-widget-react)](LICENSE)
