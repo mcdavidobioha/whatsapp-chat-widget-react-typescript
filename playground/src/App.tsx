@@ -70,6 +70,7 @@ export function App() {
               title={config.title.trim() || undefined}
               greeting={config.greeting.trim() || undefined}
               position={config.position === 'left' ? 'bottom-left' : 'bottom-right'}
+              submitLabel="Send message"
               variant={config.variant}
               size={config.size}
               theme={config.theme}
