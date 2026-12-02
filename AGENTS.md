@@ -38,6 +38,7 @@ Follow these on every change. If a change breaks one, say why in the PR.
 
 - `npm ci`, then `npm run lint`, `npm test` (build, Node tests, Vitest component and axe tests), `npm run size`.
 - `npm run dev` starts the demo. `npm run playground:dev` starts the playground. `npm run playground:build` must pass.
+- `node scripts/record-demo.mjs` re-records `assets/demo.gif` after a visible UI change (needs ffmpeg and a temporary Playwright install; see the script header). Keep the GIF under 2.5 MB.
 - Bundle budgets are enforced by `size-limit`. Do not raise a budget without saying why in the PR.
 
 ## Tests

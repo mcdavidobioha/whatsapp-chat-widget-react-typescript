@@ -115,6 +115,7 @@ This file is part of the definition of done: any pull request that adds, changes
 - **Live playground.** [mcdavidobioha.github.io/whatsapp-chat-widget-react-typescript](https://mcdavidobioha.github.io/whatsapp-chat-widget-react-typescript/) runs the widget from this repo's source. Change every option, try live chat and the simulated AI with no backend or key, and copy the generated React or HTML code. Open it with a preset: `?preset=minimal`, `?preset=agents` or `?preset=ai-live`.
 - **Generated code shows only what you changed.** The React TSX and HTML `<script>` tabs print props that differ from the defaults.
 - **Deployed automatically.** A GitHub Actions workflow rebuilds it when `src/` or `playground/` changes on `main`.
+- **Recorded demo.** `scripts/record-demo.mjs` drives the widget with Playwright and writes `assets/demo.gif` and `assets/demo.mp4` for the README. Playwright is not a dependency; the script header explains how to run it.
 - **Full wiki.** A page per feature, a props reference, framework guides, recipes and troubleshooting.
 - **Runnable examples.** A StackBlitz demo that always installs the latest release, and starters in `examples/`.
 

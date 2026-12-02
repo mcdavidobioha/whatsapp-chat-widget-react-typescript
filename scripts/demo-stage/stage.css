@@ -1,0 +1,28 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: #e9edf0; overflow: hidden; }
+body { font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #172b4d; display: grid; place-items: center; }
+.browser { width: 100vw; height: 100vh; background: #fff; display: flex; flex-direction: column; }
+.bar { flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 14px; background: #f1f3f5; border-bottom: 1px solid #dde1e6; }
+.dots { display: flex; gap: 6px; } .dots i { width: 11px; height: 11px; border-radius: 50%; background: #cfd4da; }
+.url { flex: 1; max-width: 520px; margin-inline: auto; padding: 4px 14px; border-radius: 999px; background: #fff; border: 1px solid #dde1e6; color: #5b6573; font-size: 13px; text-align: center; }
+.page { position: relative; flex: 1; overflow: hidden; padding: 0 56px; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; font-size: 17px; }
+header nav { display: flex; gap: 28px; font-size: 14px; color: #5b6573; }
+.hero { padding: 34px 0 26px; max-width: 560px; }
+.eyebrow { color: #3f6ad8; font-weight: 600; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+h1 { margin-top: 10px; font-size: 38px; line-height: 1.12; letter-spacing: -.02em; }
+.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; max-width: 640px; }
+.plans article { padding: 18px; border: 1px solid #e1e5ea; border-radius: 12px; }
+.plans article.featured { border-color: #3f6ad8; box-shadow: 0 8px 24px -14px #3f6ad8aa; }
+.plans h2 { font-size: 14px; color: #5b6573; font-weight: 600; }
+.price { margin-top: 6px; font-size: 28px; font-weight: 700; }
+.price span { display: block; font-size: 12px; font-weight: 400; color: #8892a0; }
+ul { margin: 12px 0 0; padding-left: 18px; font-size: 13px; color: #5b6573; line-height: 1.8; }
+
+.handoff { position: absolute; z-index: 20; left: 56px; bottom: 28px; width: 400px; padding: 16px 18px 18px; background: #fff; border-radius: 14px; border: 1px solid #dde1e6; box-shadow: 0 18px 40px -18px #172b4d88; animation: rise .3s ease-out; }
+.handoff-label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.handoff-label::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #25d366; }
+.handoff-to { margin-top: 2px; font-size: 12px; color: #6b7684; }
+.bubble { margin-top: 12px; padding: 10px 12px 12px; background: #d9fdd3; border-radius: 10px 10px 2px 10px; }
+.bubble pre { font: 12.5px/1.5 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; color: #1b2a1d; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
