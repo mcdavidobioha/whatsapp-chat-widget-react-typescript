@@ -8,6 +8,7 @@ Every pull request that changes behavior, API, defaults, bundle size or the docs
 
 ### Added
 - Interactive playground on GitHub Pages: change every option, try live chat and the simulated AI with no backend, and copy the generated React or HTML code. Includes launcher style and size controls, presets and a `?preset=` link.
+- Demo GIF at the top of the README (`assets/demo.gif`, with an MP4), recorded by `scripts/record-demo.mjs` from a mock pricing page. Not part of the npm package.
 - Social preview banner (`docs/social-preview.png`) and Open Graph tags for the playground.
 - Weekly downloads badge in the README.
 - Contributor rules in `AGENTS.md` and `CLAUDE.md` (KISS, YAGNI, SOLID, zero dependencies, accessibility, backward compatibility) and a pull request template.

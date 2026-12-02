@@ -14,6 +14,8 @@
 
 A floating contact form for React 18 and 19. It collects a name, subject, and message, then opens a draft in WhatsApp so the visitor can review and send it. No backend, no WhatsApp API key, no jQuery or Bootstrap, and no runtime dependencies.
 
+![whatsapp-chat-widget-react demo: pick an agent, fill the form, polish the message with AI, and see the exact WhatsApp message](./assets/demo.gif)
+
 ![Agent picker with business hours in light, dark and right-to-left layouts](docs/widget-preview.png)
 
 See [FEATURES.md](./FEATURES.md) for the full feature list, and [docs/ai-and-webhooks.md](./docs/ai-and-webhooks.md) for backend recipes (Claude, OpenAI, Cloudflare Workers, n8n).
