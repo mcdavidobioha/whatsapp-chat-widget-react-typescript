@@ -8,7 +8,7 @@
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "whatsapp-chat-widget-react": "^0.7.0"
+    "whatsapp-chat-widget-react": "latest"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
