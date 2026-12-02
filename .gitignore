@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.tgz
 src/styles.generated.ts
+playground/dist/

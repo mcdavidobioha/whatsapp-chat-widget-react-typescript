@@ -64,7 +64,9 @@
     "test": "npm run build && node --test test/*.test.mjs && vitest run",
     "prepack": "npm run build",
     "lint": "tsc -p tsconfig.json --noEmit",
-    "size": "npm run build && size-limit"
+    "size": "npm run build && size-limit",
+    "playground:dev": "node scripts/inline-css.mjs && vite --config playground/vite.config.ts",
+    "playground:build": "node scripts/inline-css.mjs && tsc -p playground/tsconfig.json && vite build --config playground/vite.config.ts"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

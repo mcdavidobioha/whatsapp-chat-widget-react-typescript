@@ -6,6 +6,8 @@
 [![license: MIT](https://img.shields.io/npm/l/whatsapp-chat-widget-react)](LICENSE)
 [![types: TypeScript](https://img.shields.io/npm/types/whatsapp-chat-widget-react)](https://www.npmjs.com/package/whatsapp-chat-widget-react)
 
+**[Try the live playground](https://mcdavidobioha.github.io/whatsapp-chat-widget-react-typescript/)**: change every option, try the AI and live chat, and copy the code.
+
 [View on npm](https://www.npmjs.com/package/whatsapp-chat-widget-react) ·
 [Try the live demo on StackBlitz](https://stackblitz.com/github/mcdavidobioha/whatsapp-chat-widget-react-typescript/tree/main/examples/stackblitz?file=main.tsx)
 
